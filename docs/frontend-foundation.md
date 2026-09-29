@@ -228,18 +228,79 @@ The current implementation scope is strictly focused on the **Master Dashboard F
 
 ---
 
-## 17. Authentication / RBAC — [TBD]
-* **Status**: `TBD`
-* **Pending Evaluation**:
-  - Token transport mechanism (JWT in httpOnly cookies vs. Bearer Authorization headers).
-  - Token refresh strategy and silent renewal flow.
-  - Role-Based Access Control (RBAC) hierarchy (e.g., Super Admin, Clinic Admin, Doctor, Nurse, Staff).
-  - Route-level and widget-level permission guard patterns.
-* **Note**: Authentication and RBAC remain explicitly unresolved until backend and API security contracts are finalized.
+## 17. Backend Integration Architecture (BFF) — [DECIDED]
+* **Confirmed Architecture Model**:
+  The backend team has confirmed that the Master Dashboard integrates with the backend via a **Backend-For-Frontend (BFF)** (`Master-Dashboard-Backend`) that sits between the frontend and the existing Core monolith backend:
+  ```text
+  Frontend
+      ↓
+  Gateway / Reverse Proxy (Owner: OPEN DECISION)
+      ↓
+  Master-Dashboard-Backend (BFF)
+      ↓
+  Core Backend
+  ```
+  The frontend treats the Master Dashboard BFF as its backend API boundary. Gateway ownership and deployment infrastructure remain an OPEN decision by the backend/DevOps team.
+
+* **API Route Convention — [DECIDED]**:
+  - The confirmed Master Dashboard API prefix is: `/apiV1/master-dashboard/`.
+  - The existing Core backend uses `/apiV1/`, and the backend team has confirmed the Master Dashboard BFF follows this route convention. Do not replace this with `/api/v1/`.
+
+* **First Real API Endpoint — [CONFIRMED]**:
+  - Endpoint: `GET /apiV1/master-dashboard/context/`
+  - Responsibility: Provides the authenticated user's dashboard context, including:
+    - User information
+    - Doctor information
+    - Role information
+    - Current facility/branch
+    - Available branches
+  - *Constraint*: Specific role IDs, role names, and permissions are NOT hardcoded in the frontend architecture documentation because RBAC mapping is still open on the backend.
+
+* **Branch Context Flow — [CONFIRMED]**:
+  - Branch switching flow:
+    1. `POST /apiV1/change-branch/` (via Core)
+    2. Followed by: `GET /apiV1/master-dashboard/context/` (via BFF)
+  - The frontend refreshes relevant TanStack Query server state (invalidating context and active dashboard queries) after a branch switch.
+  - Multi-branch combined data is currently unsupported by the backend.
+
+* **Hybrid Real API + Temporary Mock Development Strategy — [DECIDED]**:
+  - Use real backend APIs whenever the required endpoint is available (e.g., `/context/`).
+  - Use temporary mock data only for widgets whose backend endpoint is still under development (e.g., appointments, analytics, revenue).
+  - Mock data must remain behind the same API/service abstraction used by real data.
+  - UI components must not directly depend on mock arrays.
+  - Replacing temporary mock data with the real API should not require rewriting the UI components.
+  ```text
+  Real API:
+  UI → TanStack Query → API Service → Axios → BFF
+
+  Temporary Mock:
+  UI → TanStack Query → API Service → Temporary Mock Implementation
+  ```
+  *Mocks are a temporary parallel-development technique, NOT the production architecture.*
 
 ---
 
-## 18. Testing Strategy — [TBD]
+## 18. Authentication & Authorization Status — [PARTIALLY DECIDED / TBD]
+* **Confirmed Authentication Transport**:
+  - Frontend API requests use:
+    ```http
+    Authorization: Bearer <Core access token>
+    ```
+  - Token refresh remains handled through the existing Core refresh endpoint (`POST /apiV1/refresh/`).
+  - The initial login and session entry flow remains TBD pending backend confirmation on whether the Master Dashboard hosts its own login screen or receives an existing session/token.
+
+* **Current Backend-Dependent / TBD Items**:
+  The following items are strictly backend-dependent and remain TBD (not decided as frontend architecture):
+  1. RBAC permission mapping (role-to-permission definitions and capabilities schema).
+  2. Final error envelope structure and validation field naming.
+  3. Login/session entry flow (standalone login page vs. SSO/session handoff from Core/legacy OPD).
+  4. Server-side dashboard layout persistence (server storage approval pending on backend).
+  5. Patient search API (UHID search endpoint via Core).
+  6. Gateway ownership and deployment infrastructure.
+
+---
+
+## 19. Testing Strategy — [TBD]
 * **Status**: `TBD`
 * **Pending Evaluation**:
   - Unit and component testing framework (e.g., Vitest + React Testing Library).
@@ -248,7 +309,7 @@ The current implementation scope is strictly focused on the **Master Dashboard F
 
 ---
 
-## 19. Core Architectural Rules
+## 20. Core Architectural Rules
 
 To maintain high code quality and architectural integrity as development proceeds, the following ten rules are binding:
 
@@ -256,7 +317,7 @@ To maintain high code quality and architectural integrity as development proceed
    - Permitted: Widget layout coordinates, widget visibility, dashboard preferences, active layout presets, sidebar collapse state, AI drawer open/closed state.
    - Forbidden: Storing remote entity collections, appointment records, or API responses.
 2. **TanStack Query is strictly for Server State**:
-   - Permitted: Appointments, revenue metrics, footfall counts, occupancy data, clinician rosters, and future backend data.
+   - Permitted: Context data, appointments, revenue metrics, footfall counts, occupancy data, clinician rosters, and future backend data.
 3. **Axios is purely the HTTP Transport Layer**:
    - Manages base URLs, timeouts, headers, and interceptors. Does not manage UI component state or caching.
 4. **Decoupled API Consumption**:
@@ -269,7 +330,7 @@ To maintain high code quality and architectural integrity as development proceed
    - Do not introduce Redux / Redux Toolkit unless a future concrete requirement specifically justifies it.
 8. **No Premature Drag Libraries**:
    - Do not introduce `@dnd-kit` for the main dashboard grid unless a future requirement specifically demands drag interactions that `react-grid-layout` cannot provide.
-9. **Backend Architecture Independence**:
-   - Backend architecture, databases, and server technologies are external and are NOT being decided or implemented in this repository.
-10. **Auth & RBAC Deferred**:
-    - Authentication and RBAC specifications remain TBD until backend API contracts are established.
+9. **Backend Integration Boundary**:
+   - The frontend communicates with the Master Dashboard BFF (`/apiV1/master-dashboard/`). Gateway routing and Core monolith delegation are backend responsibilities.
+10. **Auth Header Standard & RBAC Deferred**:
+    - Authenticated requests use `Authorization: Bearer <Core access token>`. Specific RBAC permissions, role definitions, and login entry flows remain deferred until confirmed by backend.
