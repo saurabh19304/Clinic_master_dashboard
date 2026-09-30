@@ -86,9 +86,11 @@ The current implementation scope is strictly focused on the **Master Dashboard F
 ## 9. UI Primitive Strategy — [DECIDED]
 * **Decision**: **shadcn/ui**
 * **Rationale**:
-  - Provides copy-owned, customizable UI components and primitives built on top of accessible primitives (Radix UI).
+  - Provides copy-owned, customizable UI components and primitives built on top of accessible primitives.
   - Component code is owned directly within the project source tree (`src/components/ui`), not locked into an opaque third-party `node_modules` dependency.
   - Offers fully accessible keyboard navigation, focus management, and ARIA compliance out of the box for dialogs, popovers, dropdowns, and buttons.
+* **Implementation Configuration**:
+  - Configured with `@base-ui/react` (`^1.8.0`) utilizing the Base Nova style (`components.json`), Geist variable font (`@fontsource-variable/geist`), Lucide icons, and Tailwind CSS v4.
 
 ---
 
@@ -289,14 +291,40 @@ The current implementation scope is strictly focused on the **Master Dashboard F
   - Token refresh remains handled through the existing Core refresh endpoint (`POST /apiV1/refresh/`).
   - The initial login and session entry flow remains TBD pending backend confirmation on whether the Master Dashboard hosts its own login screen or receives an existing session/token.
 
+* **Confirmed Backend Decisions (Updated)**:
+  1. **Standardized Response Envelope**:
+     - Success:
+       ```json
+       {
+         "status": "success",
+         "data": {},
+         "message": "...",
+         "error": null
+       }
+       ```
+     - Error:
+       ```json
+       {
+         "status": "error",
+         "data": null,
+         "message": "...",
+         "error": {
+           "code": "...",
+           "errors": null
+         }
+       }
+       ```
+  2. **Permission-Based RBAC Model**:
+     - The backend has implemented permission-based RBAC. Frontend authorization should evaluate capability/permission strings (e.g., `dashboard.view`, `dashboard_summary.view`, `modules.view`, `appointments.view`, `patient_search.view`, `revenue.view`) rather than hardcoding numeric role IDs.
+  3. **Backend Authorization Flow**:
+     - Sequence: 1. Token valid → 2. Patient role access check → 3. Current branch exists → 4. User belongs to branch → 5. Required permission check → 6. Request succeeds.
+
 * **Current Backend-Dependent / TBD Items**:
-  The following items are strictly backend-dependent and remain TBD (not decided as frontend architecture):
-  1. RBAC permission mapping (role-to-permission definitions and capabilities schema).
-  2. Final error envelope structure and validation field naming.
-  3. Login/session entry flow (standalone login page vs. SSO/session handoff from Core/legacy OPD).
-  4. Server-side dashboard layout persistence (server storage approval pending on backend).
-  5. Patient search API (UHID search endpoint via Core).
-  6. Gateway ownership and deployment infrastructure.
+  The following items remain strictly backend-dependent and pending:
+  1. Login/session entry flow (standalone login page vs. SSO/session handoff from Core/legacy OPD).
+  2. Server-side dashboard layout persistence (server storage approval pending on backend).
+  3. Patient search API (UHID search endpoint via Core).
+  4. Gateway ownership and deployment infrastructure.
 
 ---
 
@@ -334,3 +362,169 @@ To maintain high code quality and architectural integrity as development proceed
    - The frontend communicates with the Master Dashboard BFF (`/apiV1/master-dashboard/`). Gateway routing and Core monolith delegation are backend responsibilities.
 10. **Auth Header Standard & RBAC Deferred**:
     - Authenticated requests use `Authorization: Bearer <Core access token>`. Specific RBAC permissions, role definitions, and login entry flows remain deferred until confirmed by backend.
+
+---
+
+## 21. Implementation Progress & Engineering Verification (Through Step 5)
+
+This section documents the actual implementation completed through Step 5 of the frontend roadmap.
+
+### 21.1 Project Foundation & Installed Stack
+- **Framework**: React 19 (`react: ^19.2.8`, `react-dom: ^19.2.8`)
+- **Language**: TypeScript (`typescript: ~6.0.2`, `target: es2023`, strict bundling, `allowImportingTsExtensions: true`)
+- **Build Tool**: Vite 8 (`vite: ^8.3.0`, `@vitejs/plugin-react: ^6.1.1`)
+- **Package Manager**: npm (lockfile `package-lock.json` maintained deterministically)
+- **Styling**: Tailwind CSS v4 (`@tailwindcss/vite: ^4.3.3`, `tailwindcss: ^4.3.3`, `src/index.css`)
+- **UI Primitives**: shadcn/ui configured with Base UI (`@base-ui/react: ^1.8.0`) and Base Nova style (`components.json`), Geist variable font (`@fontsource-variable/geist`), Lucide icons (`lucide-react: ^1.48.0`). Primitive present: `src/components/ui/button.tsx`.
+- **Installed Core Dependencies**:
+  - `zustand`: `^5.0.15` (UI / client-owned state)
+  - `@tanstack/react-query`: `^5.104.0` (asynchronous server state)
+  - `axios`: `^1.20.0` (HTTP transport client)
+  - `recharts`: `^3.10.1` (dashboard charting)
+  - `react-grid-layout`: `^2.2.4` (2D dashboard grid canvas)
+
+### 21.2 Source Code Architecture & File Tree
+The repository structure under `src/` enforces clean separation of concerns:
+
+```text
+src/
+├── app/
+│   ├── App.tsx                   # Root component wrapped with QueryProvider
+│   ├── providers/
+│   │   └── QueryProvider.tsx     # TanStack Query client & context provider
+│   └── router/                   # Application routing configuration (placeholder)
+├── components/
+│   ├── shared/                   # Cross-cutting presentation components (placeholder)
+│   └── ui/
+│       └── button.tsx            # Primitive UI button component
+├── features/
+│   └── dashboard/                # Feature-scoped module
+│       ├── components/           # Dashboard UI components (placeholder)
+│       ├── hooks/
+│       │   └── useDashboardContext.ts  # TanStack Query hook for context API
+│       ├── services/
+│       │   └── dashboard.service.ts    # Dashboard API service calls
+│       ├── stores/               # Feature-scoped Zustand stores (placeholder)
+│       ├── types/
+│       │   └── context.types.ts  # Contract-aligned context TypeScript declarations
+│       └── utils/                # Feature helpers (placeholder)
+├── lib/
+│   └── utils.ts                  # ClassName merging and shared utility helpers
+├── services/
+│   └── api/
+│       └── client.ts             # Centralized Axios client & transport configuration
+├── stores/                       # Cross-feature application Zustand stores (placeholder)
+├── types/                        # Global shared TypeScript types (placeholder)
+├── index.css                     # Global Tailwind CSS tokens and base styles
+└── main.tsx                      # Application DOM bootstrap mounting App.tsx
+```
+
+#### Directory Roles:
+- **`app/`**: Application composition, global providers, routing, root bootstrap.
+- **`components/ui/`**: Headless primitive components (shadcn/Base UI).
+- **`components/shared/`**: Reusable non-feature-specific UI components.
+- **`features/dashboard/`**: Complete domain boundary for the Master Dashboard (hooks, services, types, stores, UI).
+- **`lib/`**: Generic library utilities (e.g., `cn` helper).
+- **`services/`**: Application-wide network transport infrastructure (`services/api/client.ts`).
+- **`stores/`**: Global client-owned Zustand stores across multiple features (none created yet).
+- **`types/`**: Application-wide global TypeScript interfaces.
+
+### 21.3 Centralized Axios HTTP Client
+- **Location**: `src/services/api/client.ts`
+- **Configuration**:
+  - Created via `axios.create()`.
+  - Base URL resolved dynamically via `import.meta.env.VITE_API_BASE_URL || ''`.
+  - Documented in `.env.example` (`VITE_API_BASE_URL=`).
+  - Standard headers: `Content-Type: application/json`, `Accept: application/json`.
+  - Timeout: 15 seconds (`15000` ms).
+- **Pluggable Token Provider Abstraction**:
+  - `type TokenProvider = () => string | null | Promise<string | null>`
+  - `setTokenProvider(provider: TokenProvider | null): void`
+  - Request interceptor dynamically injects `Authorization: Bearer <Core access token>` when a provider is registered.
+  - *Explicit Boundaries*: Token storage, auth store, login UI, token persistence (`localStorage`), refresh token rotation, and session management are **intentionally NOT implemented yet**. This transport layer is completely decoupled from storage.
+- **Contract-Aligned Envelope Types**:
+  - `ApiResponse<T>`: `{ status: 'success', data: T, message: string, error: null }`
+  - `ApiErrorDetail`: `{ code: string, errors: unknown }`
+  - `ApiErrorResponse`: `{ status: 'error', data: null, message: string, error: ApiErrorDetail | null }`
+  - Response interceptor passes responses through transparently while preserving typed error envelopes for downstream handling.
+
+### 21.4 TanStack Query Foundation
+- **Location**: `src/app/providers/QueryProvider.tsx`
+- **Configuration**:
+  - Instantiated with default options:
+    - `staleTime: 1000 * 60 * 5` (5 minutes)
+    - `retry: 1`
+    - `refetchOnWindowFocus: false`
+  - Mounted at application root inside `src/app/App.tsx`.
+- **Architectural Separation**:
+  - Server state (all remote data fetched from BFF/Core) is strictly managed via TanStack Query (caching, deduplication, loading/error states, revalidation).
+  - Zustand is strictly reserved for client-owned, transient/persistent UI state (no server responses in Zustand).
+
+### 21.5 First Real API Integration: `GET /apiV1/master-dashboard/context/`
+- **BFF Endpoint**: `GET /apiV1/master-dashboard/context/`
+- **TypeScript Types** (`src/features/dashboard/types/context.types.ts`):
+  - Defines `DashboardContext`, `DashboardUserInfo`, `DashboardDoctorInfo`, `DashboardRoleInfo`, and `DashboardBranch`.
+  - *Note on Typing*: These interfaces are contract-aligned provisional placeholders reflecting the backend's functional description (user, doctor, role, current branch, available branches). They use index signatures (`[key: string]: unknown`) and optional fields to ensure forward compatibility without assuming unconfirmed rigid schemas.
+- **Dashboard Service** (`src/features/dashboard/services/dashboard.service.ts`):
+  - Function: `getDashboardContext(): Promise<DashboardContext>`
+  - Calls `apiClient.get<ApiResponse<DashboardContext>>('/apiV1/master-dashboard/context/')`
+  - Unwraps `response.data.data` from the standardized BFF envelope.
+- **TanStack Query Hook** (`src/features/dashboard/hooks/useDashboardContext.ts`):
+  - Stable query key: `DASHBOARD_CONTEXT_QUERY_KEY = ['dashboard', 'context']`
+  - Consumes `getDashboardContext` via `useQuery<DashboardContext>`.
+- **Data Flow**:
+  ```text
+  React Component
+      ↓ (reads data, isLoading, error)
+  useDashboardContext()       [TanStack Query Hook: caching, deduplication, staleTime]
+      ↓ (invokes query function)
+  getDashboardContext()       [Dashboard API Service: endpoint URI & payload unwrapping]
+      ↓ (HTTP transport)
+  apiClient                   [Axios Instance: baseURL, headers, Bearer interceptor]
+      ↓ (HTTP GET /apiV1/master-dashboard/context/)
+  Master Dashboard BFF        [Validates Core Bearer token, checks tenant & branch authorization]
+      ↓ (Internal Core API)
+  Core Backend                [Supplies authoritative user, doctor, role, and facility data]
+  ```
+
+### 21.6 Confirmed Backend Contract Facts (Source of Truth)
+- The Master Dashboard frontend communicates exclusively with the **Master Dashboard BFF** at route prefix `/apiV1/master-dashboard/`.
+- Frontend sends the Core access token via `Authorization: Bearer <Core access token>`.
+- The BFF validates/uses the Core token by calling Core's current-user API.
+- There is **no separate Master Dashboard user database or login system**; identity and tenancy are derived entirely from Core.
+- Confirmed live BFF endpoints:
+  - `GET /apiV1/master-dashboard/context/` (integrated in frontend service & query hook)
+  - `GET /apiV1/master-dashboard/permissions/` (backend live; frontend integration pending)
+  - `GET /apiV1/master-dashboard/modules/` (backend live; frontend integration pending)
+  - `GET /apiV1/master-dashboard/summary/` (backend live; frontend integration pending)
+- Backend authorization sequence: 1. Token valid → 2. Patient role check → 3. Current branch exists → 4. User belongs to branch → 5. Required permission → 6. Request succeeds.
+- Frontend RBAC should evaluate capability/permission strings (e.g. `dashboard.view`, `dashboard_summary.view`, `modules.view`, `appointments.view`, `patient_search.view`, `revenue.view`), not hardcoded numeric role IDs.
+
+### 21.7 Verification Status
+- **`npm run lint`**: PASS (`eslint .` exits with 0 errors, 0 warnings).
+- **`npm run build`**: PASS (`tsc -b && vite build` succeeds with zero errors; production bundle built).
+
+### 21.8 Implementation Progress Matrix
+
+| Area | Status | Notes |
+| :--- | :--- | :--- |
+| **Project Setup & Tooling** | **Implemented** | React 19, Vite 8, TypeScript, Tailwind v4, npm, shadcn/Base UI Nova |
+| **Approved Dependencies** | **Implemented** | `zustand`, `@tanstack/react-query`, `axios`, `recharts`, `react-grid-layout` |
+| **Source Directory Tree** | **Implemented** | `app/`, `features/dashboard/`, `components/`, `services/`, `lib/`, `stores/`, `types/` |
+| **Centralized Axios Client** | **Implemented** | `src/services/api/client.ts` with pluggable `setTokenProvider`, 15s timeout, envelope types |
+| **Environment Configuration** | **Implemented** | `.env.example` with `VITE_API_BASE_URL=` |
+| **TanStack Query Provider** | **Implemented** | `QueryProvider.tsx` mounted in `App.tsx` (5-min staleTime, retry: 1) |
+| **Context API Integration** | **Implemented** | `context.types.ts`, `dashboard.service.ts`, `useDashboardContext.ts` for `/context/` |
+| **Permissions API Integration** | *Pending* | `GET /apiV1/master-dashboard/permissions/` (live on BFF; pending frontend step) |
+| **Modules API Integration** | *Pending* | `GET /apiV1/master-dashboard/modules/` (live on BFF; pending frontend step) |
+| **Summary API Integration** | *Pending* | `GET /apiV1/master-dashboard/summary/` (live on BFF; pending frontend step) |
+| **Authentication / Login Screen** | *Pending / TBD* | Login UI, auth store, token persistence, and refresh flow not implemented |
+| **Route Guards & RBAC UI** | *Pending* | Capability checking hooks and permission-gated rendering deferred to later steps |
+| **Dashboard Widgets** | *Pending* | Banner, quick access, appointment roster, footfall, occupancy, revenue widgets |
+| **Grid Canvas & Customization** | *Pending* | `react-grid-layout` integration, drag-and-drop, card resizing, widget library |
+| **Zustand Client Stores** | *Pending* | Dashboard layout persistence and UI preference stores not created yet |
+| **Recharts Visualizations** | *Pending* | Chart rendering components not implemented yet |
+| **IPD Full Workflows** | *Out of Scope* | Inpatient care, admissions, and ward management strictly out of scope |
+| **Layout Server Persistence** | *TBD* | Server-side layout sync pending backend endpoint decision |
+| **Production Deployment** | *Pending* | CI/CD pipeline, ingress, and production hosting configuration deferred |
+
