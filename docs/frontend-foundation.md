@@ -31,7 +31,7 @@ The current implementation scope is strictly focused on the **Master Dashboard F
 ---
 
 ## 3. Out of Scope
-- **Backend Implementation**: The backend is a completely separate system and is not yet implemented. All data at this stage is frontend-only (mock data or contract stubs). Backend architecture is NOT being decided here.
+- **Backend Implementation**: Backend implementation is outside the scope of this frontend repository and is maintained separately in the `Master-Dashboard-Backend` repository. The frontend integrates with the confirmed Master Dashboard BFF contracts as endpoints become available. Backend service implementation, Core integration, gateway infrastructure, and backend deployment remain outside this repository's implementation boundary.
 - **IPD Full Application / IPD Bed Management Systems**: While certain widgets on the dashboard canvas reference IPD summary metrics (such as bed occupancy breakdown), full IPD workflow execution, inpatient admissions, and detailed bed management systems are strictly out of scope.
 - **OPD Application Migration / Monolith Refactoring**: Existing legacy OPD modules are outside the boundary of this standalone repository.
 
@@ -401,12 +401,21 @@ src/
 │   └── dashboard/                # Feature-scoped module
 │       ├── components/           # Dashboard UI components (placeholder)
 │       ├── hooks/
-│       │   └── useDashboardContext.ts  # TanStack Query hook for context API
+│       │   ├── useDashboardContext.ts      # TanStack Query hook for Context API
+│       │   ├── useDashboardPermissions.ts  # TanStack Query hook for Permissions API
+│       │   ├── useDashboardModules.ts      # TanStack Query hook for Modules API
+│       │   └── useDashboardSummary.ts      # TanStack Query hook for Summary API
 │       ├── services/
-│       │   └── dashboard.service.ts    # Dashboard API service calls
+│       │   ├── dashboard.service.ts        # Dashboard Context API service calls
+│       │   ├── permissions.service.ts      # Dashboard Permissions API service calls
+│       │   ├── modules.service.ts          # Dashboard Modules API service calls
+│       │   └── summary.service.ts          # Dashboard Summary API service calls
 │       ├── stores/               # Feature-scoped Zustand stores (placeholder)
 │       ├── types/
-│       │   └── context.types.ts  # Contract-aligned context TypeScript declarations
+│       │   ├── context.types.ts            # Contract-aligned context TypeScript declarations
+│       │   ├── permissions.types.ts        # Contract-aligned permissions TypeScript declarations
+│       │   ├── modules.types.ts            # Contract-aligned modules TypeScript declarations
+│       │   └── summary.types.ts            # Contract-aligned summary TypeScript declarations
 │       └── utils/                # Feature helpers (placeholder)
 ├── lib/
 │   └── utils.ts                  # ClassName merging and shared utility helpers
@@ -460,51 +469,133 @@ src/
   - Server state (all remote data fetched from BFF/Core) is strictly managed via TanStack Query (caching, deduplication, loading/error states, revalidation).
   - Zustand is strictly reserved for client-owned, transient/persistent UI state (no server responses in Zustand).
 
-### 21.5 First Real API Integration: `GET /apiV1/master-dashboard/context/`
-- **BFF Endpoint**: `GET /apiV1/master-dashboard/context/`
-- **TypeScript Types** (`src/features/dashboard/types/context.types.ts`):
-  - Defines `DashboardContext`, `DashboardUserInfo`, `DashboardDoctorInfo`, `DashboardRoleInfo`, and `DashboardBranch`.
-  - *Note on Typing*: These interfaces are contract-aligned provisional placeholders reflecting the backend's functional description (user, doctor, role, current branch, available branches). They use index signatures (`[key: string]: unknown`) and optional fields to ensure forward compatibility without assuming unconfirmed rigid schemas.
-- **Dashboard Service** (`src/features/dashboard/services/dashboard.service.ts`):
-  - Function: `getDashboardContext(): Promise<DashboardContext>`
-  - Calls `apiClient.get<ApiResponse<DashboardContext>>('/apiV1/master-dashboard/context/')`
-  - Unwraps `response.data.data` from the standardized BFF envelope.
-- **TanStack Query Hook** (`src/features/dashboard/hooks/useDashboardContext.ts`):
-  - Stable query key: `DASHBOARD_CONTEXT_QUERY_KEY = ['dashboard', 'context']`
-  - Consumes `getDashboardContext` via `useQuery<DashboardContext>`.
-- **Data Flow**:
-  ```text
-  React Component
-      ↓ (reads data, isLoading, error)
-  useDashboardContext()       [TanStack Query Hook: caching, deduplication, staleTime]
-      ↓ (invokes query function)
-  getDashboardContext()       [Dashboard API Service: endpoint URI & payload unwrapping]
-      ↓ (HTTP transport)
-  apiClient                   [Axios Instance: baseURL, headers, Bearer interceptor]
-      ↓ (HTTP GET /apiV1/master-dashboard/context/)
-  Master Dashboard BFF        [Validates Core Bearer token, checks tenant & branch authorization]
-      ↓ (Internal Core API)
-  Core Backend                [Supplies authoritative user, doctor, role, and facility data]
-  ```
+### 21.5 Dashboard Data-Layer Architecture & Flow
 
-### 21.6 Confirmed Backend Contract Facts (Source of Truth)
+The Master Dashboard data layer enforces a strict unidirectional pipeline decoupling presentation components from network transport, server state management, and backend routing:
+
+```text
+React Component
+      ↓ (consumes { data, isLoading, error })
+TanStack Query Hook           [Caching, request deduplication, staleTime, background revalidation]
+      ↓ (invokes queryFn reference)
+Feature API Service           [Encapsulates endpoint URI, unwraps standardized ApiResponse<T>]
+      ↓ (HTTP transport)
+Shared Axios apiClient        [BaseURL, timeout, standard headers, Bearer token interceptor]
+      ↓ (HTTP GET /apiV1/master-dashboard/*)
+Master Dashboard BFF          [Validates Core Bearer token, checks branch tenancy & RBAC permissions]
+      ↓ (Internal Core API delegation)
+Core Monolith                 [Authoritative database, users, doctor profiles, branch memberships]
+```
+
+#### Layer Responsibilities:
+- **React Component**: Consumes data, loading, and error states from hooks to render presentation UI. Contains zero data-fetching or HTTP logic.
+- **TanStack Query Hook**: Manages server-state fetching, caching (`staleTime: 5 min`), in-flight request deduplication across concurrent components, loading/error states, and query cache identity via stable query keys.
+- **Feature API Service**: Owns the domain endpoint URI, invokes the shared Axios client with explicit generic envelope typing, and unwraps the standardized `ApiResponse<T>` envelope, returning only domain data (`Promise<T>`).
+- **Shared Axios apiClient**: Centralizes network transport configuration (`baseURL`, 15-second timeout, JSON headers) and executes the request interceptor that injects the Core access token (`Authorization: Bearer <token>`).
+- **Master Dashboard BFF**: Authoritative backend-for-frontend layer terminating session verification, validating facility/branch tenancy, executing permission checks, and aggregating data from Core.
+
+---
+
+### 21.6 Implemented Dashboard API Integrations (Data Layer)
+
+#### 21.6.1 Context API (`GET /apiV1/master-dashboard/context/`)
+- **BFF Endpoint**: `GET /apiV1/master-dashboard/context/`
+- **Frontend Service**: `src/features/dashboard/services/dashboard.service.ts` (`getDashboardContext`)
+- **TypeScript Types**: `src/features/dashboard/types/context.types.ts` (`DashboardContext`, `DashboardUserInfo`, `DashboardDoctorInfo`, `DashboardRoleInfo`, `DashboardBranch`)
+- **TanStack Query Hook**: `src/features/dashboard/hooks/useDashboardContext.ts` (`useDashboardContext`)
+- **Stable Query Key**: `DASHBOARD_CONTEXT_QUERY_KEY = ['dashboard', 'context'] as const`
+- **Architecture**: Uses the shared Axios `apiClient` and TanStack Query for server-state caching (`staleTime: 5 min`). Provides current user identity, doctor profile, active role, current branch, and available branches.
+
+#### 21.6.2 Permissions API (`GET /apiV1/master-dashboard/permissions/`)
+- **BFF Endpoint**: `GET /apiV1/master-dashboard/permissions/`
+- **Frontend Service**: `src/features/dashboard/services/permissions.service.ts` (`getDashboardPermissions`)
+- **TypeScript Types**: `src/features/dashboard/types/permissions.types.ts` (`DashboardPermissions`, `DashboardRoleDetails`, `KnownDashboardPermission`)
+- **TanStack Query Hook**: `src/features/dashboard/hooks/useDashboardPermissions.ts` (`useDashboardPermissions`)
+- **Stable Query Key**: `DASHBOARD_PERMISSIONS_QUERY_KEY = ['dashboard', 'permissions'] as const`
+- **Architecture**: Uses the shared Axios `apiClient` and TanStack Query for server-state caching. Delivers the authenticated user's facility-scoped role (`id`, `key`, `label`, `source`), facility ID, mapping version, and authorized capability strings array (`permissions: string[]`). Evaluates capability strings (e.g. `dashboard.view`, `modules.view`) rather than numeric role IDs.
+
+#### 21.6.3 Modules API (`GET /apiV1/master-dashboard/modules/`)
+- **BFF Endpoint**: `GET /apiV1/master-dashboard/modules/`
+- **Frontend Service**: `src/features/dashboard/services/modules.service.ts` (`getDashboardModules`)
+- **TypeScript Types**: `src/features/dashboard/types/modules.types.ts` (`DashboardModules`, `DashboardModuleItem`, `KnownDashboardModuleKey`)
+- **TanStack Query Hook**: `src/features/dashboard/hooks/useDashboardModules.ts` (`useDashboardModules`)
+- **Stable Query Key**: `DASHBOARD_MODULES_QUERY_KEY = ['dashboard', 'modules'] as const`
+- **Architecture**: Uses the shared Axios `apiClient` and TanStack Query for server-state caching.
+- **Important Confirmed Modules Contract**:
+  - The backend Modules API currently returns only the five confirmed module keys:
+    - `opd_appointments`
+    - `opd_registry`
+    - `patient_profiles`
+    - `abha`
+    - `billing`
+  - Each module entity strictly contains:
+    - `key`: `KnownDashboardModuleKey` (`'opd_appointments' | 'opd_registry' | 'patient_profiles' | 'abha' | 'billing'`)
+    - `label`: `string` (display name, e.g. `"OPD Appointments"`)
+    - `path`: `string` (legacy OPD app route, e.g. `"/equeue"`, `"/opd-register"`)
+    - `permission`: `string` (required capability string, e.g. `"opd_appointments_module.view"`)
+  - The frontend intentionally does **NOT** model speculative fields such as `id`, `icon`, `order`, `enabled`, `is_enabled`, `badge`, `title`, `route`, or `total`.
+  - The backend performs permission-based filtering server-side (`require('modules.view')` + specific module capability checks) and returns **only modules accessible to the current user/facility role** (*"Sirf allowed modules return hote hain"*). If a user lacks a module's permission, that module is excluded from the array entirely.
+
+#### 21.6.4 Summary API (`GET /apiV1/master-dashboard/summary/`)
+- **BFF Endpoint**: `GET /apiV1/master-dashboard/summary/`
+- **Frontend Service**: `src/features/dashboard/services/summary.service.ts`
+- **Service Function**: `getDashboardSummary`
+- **TypeScript Types**: `src/features/dashboard/types/summary.types.ts` (`DashboardSummary`, `DashboardSummaryFacility`, `DashboardSummaryUser`, `DashboardSummaryDoctor`, `DashboardSummaryRole`, `DashboardSummaryCounts`)
+- **TanStack Query Hook**: `src/features/dashboard/hooks/useDashboardSummary.ts` (`useDashboardSummary`)
+- **Stable Query Key**: `DASHBOARD_SUMMARY_QUERY_KEY = ['dashboard', 'summary'] as const`
+- **Architecture**: Uses the shared Axios `apiClient` and TanStack Query for server-state caching (`staleTime: 5 min`).
+- **Summary Contract Details**:
+  - The Summary payload contains:
+    - `facility`: Active clinic establishment and branch identifiers (`id`, `establishment_name`, `branch_name`).
+    - `user`: Authenticated user identity (`name`).
+    - `doctor`: Clinician registration details (`id`, `display_name`, `specialty`) — **nullable** (`DashboardSummaryDoctor | null`), set to `null` for non-clinician / administrative users.
+    - `role`: Facility-level team role details (`id`, `key`, `label`).
+    - `counts`: Operational consultation breakdown for the active branch (`total`, `completed`, `open`, `in_review`, `delayed`, `first_visit_completed`, `returning_completed`).
+    - `completed_percentage`: Precalculated percentage of completed consultations (`number`).
+    - `generated_at`: ISO-8601 UTC timestamp of summary generation (`string`).
+  - **Operational Scope**: `counts` represent the **active branch's current-day operational summary** (Core `DashboardV2` aggregated across the entire facility).
+  - **Doctor Nullability**: `doctor` may be `null` when the active account does not have an associated clinician registration profile in Core.
+  - **Exclusion of Unsupported Figma Fields**: Unsupported proposed fields (such as `shiftName`, `avatarUrl`, `urgentAlertCount`, or a separate `cancelled` count) are intentionally excluded from the data model as they are not provided by the backend contract.
+
+---
+
+### 21.7 TypeScript & TanStack Query Implementation Patterns
+
+The data layer adheres to consistent TypeScript and TanStack Query engineering practices across all feature services and hooks:
+
+- **`ApiResponse<T>` Generic Typing**: The standardized BFF success envelope `{ status: 'success', data: T, message: string, error: null }` is typed generically so that `apiClient.get<ApiResponse<T>>()` resolves `response.data.data` directly to `T`.
+- **`Promise<T>` Function Signatures**: Feature service functions explicitly declare their return signature (e.g. `getDashboardModules(): Promise<DashboardModules>`), guaranteeing compile-time contract safety.
+- **Typed Axios Responses**: Response unwrapping is strictly typed via Axios generics without resorting to type assertions (`as DashboardModules`) or `any`.
+- **Generic `useQuery<T>()`**: Hooks invoke `useQuery<T>({ queryKey, queryFn })`, ensuring `data` is strongly typed as `T | undefined` with accurate loading and error states.
+- **Stable Query Keys with `as const`**: Query keys (e.g. `['dashboard', 'modules'] as const`) are defined as readonly tuples, preventing TypeScript from widening the type to `string[]` and maintaining rigid query cache identity.
+- **Passing `queryFn` by Reference**: Service functions are passed directly as query function references (`queryFn: getDashboardModules`) rather than invoked immediately in an inline wrapper, allowing TanStack Query to manage invocation timing, cancellation signals, and dependency context.
+
+---
+
+### 21.8 Confirmed Backend Contract Facts (Source of Truth)
 - The Master Dashboard frontend communicates exclusively with the **Master Dashboard BFF** at route prefix `/apiV1/master-dashboard/`.
 - Frontend sends the Core access token via `Authorization: Bearer <Core access token>`.
 - The BFF validates/uses the Core token by calling Core's current-user API.
 - There is **no separate Master Dashboard user database or login system**; identity and tenancy are derived entirely from Core.
 - Confirmed live BFF endpoints:
   - `GET /apiV1/master-dashboard/context/` (integrated in frontend service & query hook)
-  - `GET /apiV1/master-dashboard/permissions/` (backend live; frontend integration pending)
-  - `GET /apiV1/master-dashboard/modules/` (backend live; frontend integration pending)
-  - `GET /apiV1/master-dashboard/summary/` (backend live; frontend integration pending)
+  - `GET /apiV1/master-dashboard/permissions/` (integrated in frontend service & query hook)
+  - `GET /apiV1/master-dashboard/modules/` (integrated in frontend service & query hook)
+  - `GET /apiV1/master-dashboard/summary/` (integrated in frontend service & query hook)
 - Backend authorization sequence: 1. Token valid → 2. Patient role check → 3. Current branch exists → 4. User belongs to branch → 5. Required permission → 6. Request succeeds.
-- Frontend RBAC should evaluate capability/permission strings (e.g. `dashboard.view`, `dashboard_summary.view`, `modules.view`, `appointments.view`, `patient_search.view`, `revenue.view`), not hardcoded numeric role IDs.
+- Frontend RBAC evaluates capability/permission strings (e.g. `dashboard.view`, `dashboard_summary.view`, `modules.view`, `appointments.view`, `patient_search.view`, `revenue.view`), not hardcoded numeric role IDs.
 
-### 21.7 Verification Status
+---
+
+### 21.9 Verification Status
 - **`npm run lint`**: PASS (`eslint .` exits with 0 errors, 0 warnings).
 - **`npm run build`**: PASS (`tsc -b && vite build` succeeds with zero errors; production bundle built).
 
-### 21.8 Implementation Progress Matrix
+---
+
+### 21.10 Implementation Progress Matrix
+
+> **Note**: API integrations marked as *Implemented* represent the **data layer only** (feature types, service functions, and TanStack Query hooks). No dashboard UI components, widgets, sidebars, or route guards have been connected to these hooks yet.
 
 | Area | Status | Notes |
 | :--- | :--- | :--- |
@@ -514,10 +605,10 @@ src/
 | **Centralized Axios Client** | **Implemented** | `src/services/api/client.ts` with pluggable `setTokenProvider`, 15s timeout, envelope types |
 | **Environment Configuration** | **Implemented** | `.env.example` with `VITE_API_BASE_URL=` |
 | **TanStack Query Provider** | **Implemented** | `QueryProvider.tsx` mounted in `App.tsx` (5-min staleTime, retry: 1) |
-| **Context API Integration** | **Implemented** | `context.types.ts`, `dashboard.service.ts`, `useDashboardContext.ts` for `/context/` |
-| **Permissions API Integration** | *Pending* | `GET /apiV1/master-dashboard/permissions/` (live on BFF; pending frontend step) |
-| **Modules API Integration** | *Pending* | `GET /apiV1/master-dashboard/modules/` (live on BFF; pending frontend step) |
-| **Summary API Integration** | *Pending* | `GET /apiV1/master-dashboard/summary/` (live on BFF; pending frontend step) |
+| **Context API Data Layer** | **Implemented** | `context.types.ts`, `dashboard.service.ts`, `useDashboardContext.ts` for `/context/` (data layer only) |
+| **Permissions API Data Layer** | **Implemented** | `permissions.types.ts`, `permissions.service.ts`, `useDashboardPermissions.ts` for `/permissions/` (data layer only) |
+| **Modules API Data Layer** | **Implemented** | `modules.types.ts`, `modules.service.ts`, `useDashboardModules.ts` for `/modules/` (data layer only) |
+| **Summary API Data Layer** | **Implemented** | `summary.types.ts`, `summary.service.ts`, `useDashboardSummary.ts` for `/summary/` (data layer only) |
 | **Authentication / Login Screen** | *Pending / TBD* | Login UI, auth store, token persistence, and refresh flow not implemented |
 | **Route Guards & RBAC UI** | *Pending* | Capability checking hooks and permission-gated rendering deferred to later steps |
 | **Dashboard Widgets** | *Pending* | Banner, quick access, appointment roster, footfall, occupancy, revenue widgets |
@@ -527,4 +618,3 @@ src/
 | **IPD Full Workflows** | *Out of Scope* | Inpatient care, admissions, and ward management strictly out of scope |
 | **Layout Server Persistence** | *TBD* | Server-side layout sync pending backend endpoint decision |
 | **Production Deployment** | *Pending* | CI/CD pipeline, ingress, and production hosting configuration deferred |
-
