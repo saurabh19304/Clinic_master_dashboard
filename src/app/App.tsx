@@ -1,14 +1,11 @@
 
 import { QueryProvider } from './providers/QueryProvider'
+import { DashboardLayout } from '@/features/dashboard/components/layout/DashboardLayout'
 
 function App() {
   return (
     <QueryProvider>
-      <div>
-        <h1 className="text-3xl font-bold">
-          Welldone Health Master Dashboard
-        </h1>
-      </div>
+      <DashboardLayout />
     </QueryProvider>
   )
 }
