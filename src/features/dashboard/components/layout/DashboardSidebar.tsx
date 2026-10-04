@@ -2,8 +2,7 @@ import React from 'react'
 import { NavLink, Link } from 'react-router-dom'
 import {
   Home,
-  Heart,
-  Wand2,
+  HeartHandshake,
   Users,
   UsersRound,
   Building2,
@@ -22,17 +21,40 @@ interface DashboardSidebarProps {
   className?: string
 }
 
+/**
+ * WelldoneAiIcon: Matches the dual 4-point sparkle star from the Figma design
+ */
+const WelldoneAiIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    {/* Main 4-point sparkle star */}
+    <path d="M10 2C10 6.4 6.4 10 2 10C6.4 10 10 13.6 10 18C10 13.6 13.6 10 18 10C13.6 10 10 6.4 10 2Z" />
+    {/* Secondary small 4-point sparkle star */}
+    <path d="M18 14C18 16.2 16.2 18 14 18C16.2 18 18 19.8 18 22C18 19.8 19.8 18 22 18C19.8 18 18 16.2 18 14Z" />
+  </svg>
+)
+
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   isCollapsed,
   onToggle,
   className,
 }) => {
-  // Navigation sections for the Master Dashboard control center
+  // Primary navigation items - consistent in both collapsed rail and expanded sidebar
   const mainNavItems = [
-    { label: 'Dashboard', path: '/dashboard', icon: Home },
-    { label: 'All Services', path: '/services', icon: Heart },
+    { label: 'Dashboard', path: '/dashboard', icon: Home, isRoute: true },
+    { label: 'All Services', path: '/services', icon: HeartHandshake, isRoute: true },
+    { label: 'Well - Done AI', path: '#ai', icon: WelldoneAiIcon, isRoute: false },
   ]
 
+  // Control Center administration items
   const adminNavItems = [
     { label: 'Users', path: '/users', icon: Users },
     { label: 'User Groups', path: '/groups', icon: UsersRound },
@@ -54,58 +76,63 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       <div
         className={cn(
           'flex items-center transition-all',
-          isCollapsed ? 'justify-center pb-5' : 'justify-between px-2 pb-5'
+          isCollapsed ? 'flex-col gap-3 pb-3' : 'justify-between px-2 pb-4'
         )}
       >
-        <Link to="/dashboard" className="focus-visible:outline-none">
+        <Link to="/dashboard" className="focus-visible:outline-none" title="Well-done Health">
           <BrandLogo collapsed={isCollapsed} />
         </Link>
+        {isCollapsed && (
+          <SidebarToggle
+            isCollapsed={true}
+            onToggle={onToggle}
+            className="h-7 w-7 text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          />
+        )}
       </div>
 
       {/* 2. Navigation Area */}
-      <div className="w-full flex-1 overflow-y-auto no-scrollbar space-y-4">
+      <div className="w-full flex-1 overflow-y-auto no-scrollbar space-y-3">
         {isCollapsed ? (
-          /* Collapsed Rail View */
-          <div className="flex flex-col items-center gap-3">
-            <button
-              type="button"
-              onClick={onToggle}
-              title="Click Home to expand menu"
-              className="group flex flex-col items-center justify-center gap-1 rounded-xl p-2 text-center transition-all hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F56B3]/40 active:scale-95"
-            >
-              <div className="flex h-7 w-7 items-center justify-center text-[#1E293B] group-hover:text-[#0F56B3] transition-colors">
-                <Home className="h-5 w-5 stroke-[1.8]" />
-              </div>
-              <span className="text-[10px] font-bold tracking-wider text-[#1E293B] group-hover:text-[#0F56B3]">
-                HOME
-              </span>
-            </button>
+          /* Collapsed Rail View: 1-to-1 matching items with expanded view */
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="mb-1 h-px w-8 bg-slate-200" />
 
-            <div className="my-1 h-px w-8 bg-slate-200" />
-
-            {/* Quick Rail Nav Icons */}
+            {/* Main Rail Nav Icons (Dashboard, All Services, Well-Done AI) */}
             {mainNavItems.map((item) => {
               const Icon = item.icon
+              if (item.isRoute) {
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    title={item.label}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex h-9 w-9 items-center justify-center rounded-xl transition-colors',
+                        isActive
+                          ? 'bg-blue-50 text-[#0F56B3] font-semibold'
+                          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
+                      )
+                    }
+                  >
+                    <Icon className="h-[18px] w-[18px] stroke-[1.8]" />
+                  </NavLink>
+                )
+              }
               return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
+                <button
+                  key={item.label}
+                  type="button"
                   title={item.label}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex h-9 w-9 items-center justify-center rounded-xl transition-colors',
-                      isActive
-                        ? 'bg-blue-50 text-[#0F56B3] font-semibold'
-                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
-                    )
-                  }
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-800 transition-colors"
                 >
-                  <Icon className="h-5 w-5 stroke-[1.8]" />
-                </NavLink>
+                  <Icon className="h-[18px] w-[18px] stroke-[1.8]" />
+                </button>
               )
             })}
 
-            <div className="my-1 h-px w-8 bg-slate-200" />
+            <div className="my-2 h-px w-8 bg-slate-200" />
 
             {/* Admin Rail Icons */}
             {adminNavItems.map((item) => {
@@ -124,7 +151,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     )
                   }
                 >
-                  <Icon className="h-4.5 w-4.5 stroke-[1.8]" />
+                  <Icon className="h-[18px] w-[18px] stroke-[1.8]" />
                 </NavLink>
               )
             })}
@@ -141,41 +168,44 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                 <SidebarToggle
                   isCollapsed={false}
                   onToggle={onToggle}
-                  className="h-7 w-7 text-slate-400 hover:text-slate-700"
+                  className="h-7 w-7 text-slate-400 hover:text-slate-700 hover:bg-slate-100"
                 />
               </div>
 
               <nav className="space-y-1">
                 {mainNavItems.map((item) => {
                   const Icon = item.icon
+                  if (item.isRoute) {
+                    return (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        className={({ isActive }) =>
+                          cn(
+                            'group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors',
+                            isActive
+                              ? 'bg-blue-50/80 text-[#0F56B3] font-semibold'
+                              : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                          )
+                        }
+                      >
+                        <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.8]" />
+                        <span className="truncate">{item.label}</span>
+                      </NavLink>
+                    )
+                  }
                   return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      className={({ isActive }) =>
-                        cn(
-                          'group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors',
-                          isActive
-                            ? 'bg-blue-50/80 text-[#0F56B3] font-semibold'
-                            : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                        )
-                      }
+                    <button
+                      key={item.label}
+                      type="button"
+                      title={item.label}
+                      className="group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/70 hover:text-slate-900"
                     >
-                      <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.8]" />
+                      <Icon className="h-[18px] w-[18px] text-slate-500 transition-colors group-hover:text-slate-800 shrink-0 stroke-[1.8]" />
                       <span className="truncate">{item.label}</span>
-                    </NavLink>
+                    </button>
                   )
                 })}
-
-                {/* Well - Done AI Static Action */}
-                <button
-                  type="button"
-                  title="Well - Done AI"
-                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/70 hover:text-slate-900"
-                >
-                  <Wand2 className="h-[18px] w-[18px] text-slate-500 transition-colors group-hover:text-slate-800 shrink-0 stroke-[1.8]" />
-                  <span className="truncate">Well - Done AI</span>
-                </button>
               </nav>
             </div>
 
