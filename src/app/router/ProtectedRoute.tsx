@@ -1,25 +1,39 @@
 import React from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
+import { useAuth } from '@/features/auth/hooks/useAuth'
 
 interface ProtectedRouteProps {
   children?: React.ReactNode
 }
 
 /**
- * ProtectedRoute: Temporary development placeholder for route protection.
+ * ProtectedRoute: Real route protection guard driven by centralized auth store.
  *
- * Current behavior:
- * - Bypasses login checks by default (`isDevAuthenticated = true`) so that
- *   protected routes can be developed and inspected without requiring backend login.
- * - In subsequent steps, this will be wired to the centralized authentication/session store.
+ * States:
+ * - 'loading': Renders a minimal, elegant loading screen while session is being verified.
+ * - 'unauthenticated': Redirects to /login.
+ * - 'authenticated': Renders the protected application / child routes.
  */
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  // Temporary dev toggle: set to false to test redirection to /login
-  const isDevAuthenticated = true
+  const { status } = useAuth()
 
-  if (!isDevAuthenticated) {
+  if (status === 'loading') {
+    return (
+      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-[#EDF2F7] antialiased">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#0F56B3]/30 border-t-[#0F56B3]" />
+          <span className="text-xs font-medium tracking-wide text-slate-500">
+            Verifying Master Dashboard session...
+          </span>
+        </div>
+      </div>
+    )
+  }
+
+  if (status === 'unauthenticated') {
     return <Navigate to="/login" replace />
   }
 
   return children ? <>{children}</> : <Outlet />
 }
+

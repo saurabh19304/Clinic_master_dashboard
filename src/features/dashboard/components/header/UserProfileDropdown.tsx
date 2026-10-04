@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { ChevronDown, User, Building, Shield, LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/features/auth/hooks/useAuth'
 
 interface UserProfileDropdownProps {
   displayName?: string
@@ -13,6 +14,7 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
   avatarUrl = 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=150&auto=format&fit=crop&q=80',
   className,
 }) => {
+  const { logout } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -114,7 +116,11 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
           <button
             type="button"
             role="menuitem"
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50"
+            onClick={() => {
+              setIsOpen(false)
+              logout()
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-50 cursor-pointer"
           >
             <LogOut className="h-4 w-4 text-red-500" />
             <span>Sign Out</span>

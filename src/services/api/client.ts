@@ -38,8 +38,12 @@ export interface ApiErrorResponse {
  * cleanly without coupling this HTTP transport layer to specific storage or store mechanisms.
  */
 export type TokenProvider = () => string | null | Promise<string | null>
+export type RefreshTokenHandler = () => Promise<string | null>
+export type AuthFailureHandler = () => void
 
 let tokenProvider: TokenProvider | null = null
+let refreshTokenHandler: RefreshTokenHandler | null = null
+let authFailureHandler: AuthFailureHandler | null = null
 
 /**
  * Registers the token provider callback.
@@ -47,6 +51,17 @@ let tokenProvider: TokenProvider | null = null
  */
 export const setTokenProvider = (provider: TokenProvider | null): void => {
   tokenProvider = provider
+}
+
+/**
+ * Registers the refresh token and auth failure handlers.
+ */
+export const setRefreshHandlers = (
+  onRefresh: RefreshTokenHandler | null,
+  onFailure: AuthFailureHandler | null,
+): void => {
+  refreshTokenHandler = onRefresh
+  authFailureHandler = onFailure
 }
 
 /**
@@ -75,12 +90,80 @@ apiClient.interceptors.request.use(
   (error: unknown) => Promise.reject(error),
 )
 
-// Response Interceptor: Preserve typed response and backend error envelope
+let isRefreshing = false
+let failedQueue: Array<{
+  resolve: (value: unknown) => void
+  reject: (reason?: unknown) => void
+  config: InternalAxiosRequestConfig
+}> = []
+
+const processQueue = (error: unknown, token: string | null = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error)
+    } else if (token) {
+      prom.config.headers.Authorization = `Bearer ${token}`
+      prom.resolve(apiClient(prom.config))
+    }
+  })
+  failedQueue = []
+}
+
+// Response Interceptor: Handle 401 refresh cycle and preserve typed errors
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiErrorResponse>) => {
+  async (error: AxiosError<ApiErrorResponse>) => {
+    const originalRequest = error.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined
+
+    // Check if error is 401 and request has not already been retried
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+      // Avoid loops if the failing request is itself an authentication/refresh endpoint
+      if (
+        originalRequest.url?.includes('/token/') ||
+        originalRequest.url?.includes('/refresh/')
+      ) {
+        return Promise.reject(error)
+      }
+
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject, config: originalRequest })
+        })
+      }
+
+      originalRequest._retry = true
+      isRefreshing = true
+
+      try {
+        if (!refreshTokenHandler) {
+          authFailureHandler?.()
+          return Promise.reject(error)
+        }
+
+        const newAccessToken = await refreshTokenHandler()
+        if (newAccessToken) {
+          processQueue(null, newAccessToken)
+          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
+          return apiClient(originalRequest)
+        } else {
+          processQueue(new Error('Token refresh returned null'), null)
+          authFailureHandler?.()
+          return Promise.reject(error)
+        }
+      } catch (refreshErr) {
+        processQueue(refreshErr, null)
+        authFailureHandler?.()
+        return Promise.reject(refreshErr)
+      } finally {
+        isRefreshing = false
+      }
+    }
+
     return Promise.reject(error)
   },
 )
 
 export default apiClient
+
