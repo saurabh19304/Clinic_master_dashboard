@@ -8,6 +8,7 @@ export interface DashboardUserInfo {
   name?: string
   email?: string
   username?: string
+  contact?: string
   [key: string]: unknown
 }
 
@@ -29,11 +30,15 @@ export interface DashboardBranch {
   id?: string | number
   name?: string
   code?: string
+  type?: string
+  location?: string
+  status?: string
   [key: string]: unknown
 }
 
 /**
  * Top-level authenticated dashboard context payload from BFF.
+ * Supports both frontend camelCase and backend snake_case properties.
  */
 export interface DashboardContext {
   user?: DashboardUserInfo | null
@@ -41,5 +46,23 @@ export interface DashboardContext {
   role?: DashboardRoleInfo | null
   currentBranch?: DashboardBranch | null
   availableBranches?: DashboardBranch[]
+  current_branch?: DashboardBranch | null
+  available_branches?: DashboardBranch[]
   [key: string]: unknown
+}
+
+/**
+ * Normalizes DashboardContext to guarantee camelCase accessors
+ * regardless of whether the source returned camelCase or snake_case.
+ */
+export const normalizeDashboardContext = (raw: DashboardContext): DashboardContext => {
+  const currentBranch = raw.currentBranch ?? raw.current_branch ?? null
+  const availableBranches = raw.availableBranches ?? raw.available_branches ?? []
+  return {
+    ...raw,
+    currentBranch,
+    availableBranches,
+    current_branch: currentBranch,
+    available_branches: availableBranches,
+  }
 }

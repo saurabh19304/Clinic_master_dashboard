@@ -71,12 +71,22 @@ The primary objectives of this document are to:
 ```
 
 ### Context Items & Status
+- **Core Architecture & Layering**: The intended architecture is strictly:
+  ```text
+  Master Dashboard Frontend
+          ↓
+  Master Dashboard Backend / BFF (/apiV1/master-dashboard/...)
+          ↓
+  Core / other services
+  ```
+  The Master Dashboard frontend communicates **exclusively** with its dedicated Master Dashboard Backend / BFF. The frontend must **not** directly depend on legacy OPD APIs or directly call Core services `[CONFIRMED]`.
+- **Legacy OPD as Reference Only**: The legacy OPD frontend and APIs serve solely as a historical reference to understand existing clinical workflows and business entities. They are **NOT** the permanent API contract of the Master Dashboard `[CONFIRMED]`.
 - **Greenfield Frontend Repository**: The new Master Dashboard is a standalone repository decoupled from the legacy OPD web application `[KNOWN]`.
 - **Figma as Visual Source of Truth**: Card shapes, canvas layout, visual hierarchy, and component interactions are based on approved Figma designs `[KNOWN]`.
 - **Frontend Architecture & State Separation**: Strictly enforced: `Zustand` owns transient client/UI state; `TanStack Query` owns asynchronous server state; `Axios` handles HTTP transport `[KNOWN]`.
 - **Microservices Direction**: The backend team is building the new backend using a **Microservices Architecture** `[KNOWN]`.
-- **API Routing / Ingress Topology**: Whether frontend requests route through a single API Gateway, an Aggregator/BFF (Backend-For-Frontend), or direct service endpoints is undecided `[TBD - Backend / Joint Decision Required]`.
-- **Authentication Infrastructure**: Identity provider (IDP), token schema (OAuth2/JWT/Cookie), and token refresh mechanisms are undecided `[TBD - Backend Decision Required]`.
+- **API Routing / Ingress Topology**: The Master Dashboard BFF routes under `/apiV1/master-dashboard/` aggregating data from Core and downstream services `[CONFIRMED]`.
+- **Authentication Infrastructure**: Core token authentication via `POST /token/` and `POST /apiV1/refresh/` using `Authorization: Bearer <access_token>` `[CONFIRMED]`.
 - **Canonical Domain Boundaries**: Final service decomposition governing healthcare domains (Appointments, Patients, Staff, Billing, Tenancy) is undecided `[TBD - Backend Decision Required]`.
 
 ---
@@ -544,34 +554,100 @@ The Master Dashboard supports global and widget-level filters based on Figma req
 
 ---
 
-## 14. Tenant / Clinic / Branch Context
+## 14. Tenant, Facility, and Branch Context
 
-The Welldone Health system operates as a multi-tenant platform where an organization (Tenant) may operate multiple Clinics, and each Clinic may have multiple physical Branches `[KNOWN]`.
+### 14.1 Tenancy Hierarchy `[KNOWN]`
+The Welldone Health system operates as a multi-tenant platform where an organization (Tenant) may operate multiple Clinics, and each Clinic may have multiple physical Branches/Facilities:
 
-```
+```text
 Tenancy Hierarchy:
 [ Organization / Tenant ]
        │
        ├──> [ Clinic 1 ]
-       │          ├──> [ Branch A ]
-       │          └──> [ Branch B ]
+       │          ├──> [ Branch / Facility A ]
+       │          └──> [ Branch / Facility B ]
        │
        └──> [ Clinic 2 ]
-                  └──> [ Branch Main ]
+                  └──> [ Branch / Facility Main ]
 ```
 
-### Key Architectural Questions for Backend
-1. **Context Identification**: How are `tenantId`, `clinicId`, and `branchId` identified on requests? `[TBD - BACKEND DECISION]`
-   - *PROPOSED OPTIONS*:
-     - Custom HTTP headers (e.g., `PROPOSED EXAMPLE: X-Tenant-ID`, `X-Clinic-ID`, `X-Branch-ID`).
-     - Embedded claims in the JWT access token.
-     - Gateway-derived context based on URL subdomain or route prefix.
-     - Another backend-defined mechanism.
-2. **Multi-Branch Permissions**: If a doctor has access to multiple branches, how is a branch switch handled? Does it issue a new access token or update context headers? `[TBD - BACKEND DECISION]`.
-3. **Downstream Propagation**: How does the API Gateway propagate tenant/branch context to downstream microservices? `[TBD - BACKEND DECISION]`.
-4. **Data Isolation Enforcement**: How does backend ensure queries cannot leak patient data across branches or tenants? `[TBD - BACKEND DECISION]`.
+### 14.2 Authenticated Context Contract `[CONFIRMED]`
+The Master Dashboard BFF provides an authenticated context endpoint to bootstrap the user's operational session:
 
-**Status**: `TBD - Backend Decision Required / Joint Decision Required`.
+- **Endpoint**: `GET /apiV1/master-dashboard/context/`
+- **HTTP Method**: `GET`
+- **Security**: `Authorization: Bearer <access_token>`
+- **Response Format**: Wrapped in the standard BFF success envelope `ApiResponse<DashboardContext>`.
+- **Payload Schema (Actual Backend snake_case)**:
+  ```json
+  {
+    "status": "success",
+    "data": {
+      "user": {
+        "id": 101,
+        "name": "Dr. Arvind Sharma",
+        "email": "arvind@welldonehealth.com",
+        "username": "9999900001",
+        "contact": "9999900001"
+      },
+      "doctor": {
+        "id": 18,
+        "name": "Dr. Arvind Sharma",
+        "specialization": "General Physician"
+      },
+      "role": {
+        "id": 7,
+        "name": "Doctor Owner",
+        "permissions": ["*"]
+      },
+      "current_branch": {
+        "id": 101,
+        "name": "Welldone Central Hospital",
+        "code": "WCH-01"
+      },
+      "available_branches": [
+        {
+          "id": 101,
+          "name": "Welldone Central Hospital",
+          "code": "WCH-01"
+        },
+        {
+          "id": 102,
+          "name": "Welldone Express Clinic",
+          "code": "WEC-02"
+        }
+      ]
+    },
+    "message": "Context loaded.",
+    "error": null
+  }
+  ```
+
+### 14.3 Facility vs. Branch Terminology Distinction `[CONFIRMED]`
+There is a semantic distinction between the backend data model and the user-facing product terminology:
+- **Backend Contract**: Uses `branch`, `current_branch`, and `available_branches` reflecting underlying relational Core schema.
+- **Master Dashboard Product & Frontend**: Uses `facility`, `current facility`, and `available facilities` to accurately represent hospital campuses, polyclinics, and health centers.
+- **Frontend Normalization Rule**: The Master Dashboard frontend normalizes backend `branch` fields into `facility` representations at the service and TypeScript type boundary (`currentBranch = raw.currentBranch ?? raw.current_branch`).
+
+### 14.4 Facility Switching `[UNKNOWN / BACKEND DECISION]`
+> [!IMPORTANT]
+> **The Master Dashboard backend currently has NO confirmed facility-switching endpoint or contract.**
+> 
+> - **DO NOT USE LEGACY ENDPOINTS**: The legacy OPD endpoint (`POST /apiV1/change-branch/`) is **NOT** part of the Master Dashboard BFF contract and must not be used by the new frontend.
+> - **DO NOT INVENT SPECULATIVE ENDPOINTS**: No synthetic endpoints (e.g. `/apiV1/master-dashboard/facility-switch/`) should be assumed as permanent backend contracts.
+> - **DO NOT ASSUME HEADERS**: Do not assume that an `X-Facility-ID` header is required or supported by the API Gateway.
+> - **DO NOT ASSUME TOKEN RE-ISSUANCE**: Do not assume that switching a facility issues a new JWT access token or invalidates the refresh token.
+> 
+> The Master Dashboard backend team must decide and specify the exact mechanism for switching active facility context (e.g. dedicated BFF mutation endpoint, scoped session token, or gateway context header).
+
+### 14.5 Development Mock Context Strategy `[CONFIRMED]`
+Because the live Master Dashboard backend is not continuously available during frontend feature development, the frontend incorporates an isolated development-only mock context provider:
+- Active strictly when `VITE_USE_MOCK_AUTH=true`.
+- Simulates the exact `GET /apiV1/master-dashboard/context/` contract for predefined fictional development personas.
+- Models the future Master Dashboard contract, **NOT** legacy OPD structures.
+- Isolated behind the service layer adapter without leaking mock logic into production code.
+
+**Status**: Authenticated context `[CONFIRMED]`; Facility switching mechanism `[UNKNOWN / BACKEND DECISION]`.
 
 ---
 
@@ -980,8 +1056,9 @@ The following prioritized checklist forms the agenda for the upcoming backend al
 | :--- | :--- | :--- | :--- | :--- |
 | **Microservice Boundary Map** | `TBD` | Backend Team `[BACKEND DECISION]` | Upcoming Meeting | Final service decomposition under backend design. |
 | **API Gateway vs. BFF** | `TBD` | Joint Decision `[JOINT DECISION]` | Upcoming Meeting | Evaluating latency vs. maintenance complexity. |
-| **Auth Token Scheme** | `TBD` | Backend Team `[BACKEND DECISION]` | Upcoming Meeting | Determining cookie vs. Bearer header standard. |
-| **Tenant Context Standard** | `TBD` | Joint Decision `[JOINT DECISION]` | Upcoming Meeting | Reviewing header names vs token claims and multi-branch switching. |
+| **Auth Token Scheme** | `[CONFIRMED]` | Backend Team `[BACKEND DECISION]` | Completed | Bearer JWT via Authorization header; token refresh via /apiV1/refresh/. |
+| **Tenant / Facility Context** | `[CONFIRMED]` | Backend Team `[BACKEND DECISION]` | Completed | Provided by GET /apiV1/master-dashboard/context/. |
+| **Facility Switching Mechanism** | `[UNKNOWN / BACKEND DECISION]` | Backend Team `[BACKEND DECISION]` | Upcoming Meeting | Contract for switching active branch/facility is unconfirmed. |
 | **First Milestone Endpoint** | `TBD` | Joint Decision `[JOINT DECISION]` | Upcoming Meeting | Targeting Appointment list for initial integration. |
 
 ---
@@ -990,7 +1067,7 @@ The following prioritized checklist forms the agenda for the upcoming backend al
 
 1. **Denormalization vs. Joins**: Will appointment endpoints include patient name and phone number directly, or does the frontend need to resolve patient IDs? `[BACKEND DECISION]`
 2. **Analytics Freshness**: Are footfall and revenue charts computed in real-time from transactional DBs, or served from read replicas/cache? `[BACKEND DECISION]`
-3. **Multi-Branch Switching**: Does switching an active branch require re-authentication, or simply a context update? `[BACKEND DECISION]`
+3. **Multi-Branch / Facility Switching**: What is the canonical contract for changing active facility context in Master Dashboard? Does it require a dedicated BFF endpoint, session cookie mutation, context header, or scoped token issuance? `[UNKNOWN / BACKEND DECISION]`
 4. **Layout Storage**: If a user logs into a different browser, should their dashboard layout follow them via backend DB storage? `[JOINT DECISION]`
 5. **Role-Based Widget Defaults**: Does backend have predefined layout configurations for different clinical roles? `[JOINT DECISION]`
 

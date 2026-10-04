@@ -609,8 +609,157 @@ The data layer adheres to consistent TypeScript and TanStack Query engineering p
 | **Permissions API Data Layer** | **Implemented** | `permissions.types.ts`, `permissions.service.ts`, `useDashboardPermissions.ts` for `/permissions/` (data layer only) |
 | **Modules API Data Layer** | **Implemented** | `modules.types.ts`, `modules.service.ts`, `useDashboardModules.ts` for `/modules/` (data layer only) |
 | **Summary API Data Layer** | **Implemented** | `summary.types.ts`, `summary.service.ts`, `useDashboardSummary.ts` for `/summary/` (data layer only) |
-| **Authentication / Login Screen** | *Pending / TBD* | Login UI, auth store, token persistence, and refresh flow not implemented |
-| **Route Guards & RBAC UI** | *Pending* | Capability checking hooks and permission-gated rendering deferred to later steps |
+| **Authentication / Login Screen** | **Implemented** | Login page, AuthStore, token persistence, and refresh flow implemented |
+| **Route Guards & RBAC UI** | **Implemented** | Routing tree, ProtectedRoute, AppShell, and FacilityContextGuard foundation |
+| **Facility Context & Selection** | **Under Design** | Architectural models, state ownership, and FacilityContextGuard specified |
+| **Facility Switching Contract** | *Unconfirmed* | `[UNKNOWN / BACKEND DECISION]` pending Master Dashboard backend team specification |
+
+---
+
+## 22. Application Initialization, Authentication & Facility Context Architecture
+
+### 22.1 Initialization Flow & Lifecycle `[PROPOSED]`
+
+The Master Dashboard application initialization follows a strict linear sequence from credential challenge to scoped operational rendering:
+
+```text
+/login (Public Route)
+  ↓
+Authentication Process (POST /token/ or Mock Provider)
+  ↓
+AuthStore Authenticated (JWT tokens stored, status: 'authenticated')
+  ↓
+Dashboard Context Resolution (GET /apiV1/master-dashboard/context/)
+  ↓
+Facility Context Resolution (FacilityContextGuard evaluates available_branches)
+  ↓
+Protected Application Shell (Persistent DashboardHeader + DashboardSidebar)
+  ↓
+Active Domain Route (/dashboard, /users, /groups, /staff, /doctors, etc.)
+```
+
+### 22.2 Clear Separation of Core Concerns `[CONFIRMED]`
+
+To prevent coupling and state pollution, the platform cleanly isolates three distinct architectural questions:
+
+1. **Authentication ("Who are you?")**:
+   - Concerns: User identity, password verification, token issuance (`access`, `refresh`), session longevity.
+   - Owner: `useAuthStore` + Centralized Auth Provider layer.
+2. **Facility Context ("Which clinic/hospital are you operating in?")**:
+   - Concerns: Multi-tenant organizational scoping, physical branch binding, clinic operating hours.
+   - Owner: TanStack Query (`GET /apiV1/master-dashboard/context/`) + `useFacilityStore` (transient UI).
+3. **Authorization & RBAC ("What are you allowed to do there?")**:
+   - Concerns: Granular capabilities (`appointments.view`, `billing.manage`), action gating, widget visibility.
+   - Owner: `GET /apiV1/master-dashboard/permissions/` evaluated in the active facility context.
+
+---
+
+### 22.3 Facility State Ownership Matrix `[PROPOSED]`
+
+The Master Dashboard architecture strictly enforces where each piece of facility-related state resides:
+
+| State Slice | Owner | Storage / Scope | Rationale |
+|---|---|---|---|
+| **Available Facilities** | **TanStack Query** | Server Cache (`['dashboard', 'context']`) | Authoritative list of facility memberships authored by the backend. Automatic background caching and deduplication. |
+| **Current Facility (Authoritative)** | **TanStack Query** | Server Cache (`['dashboard', 'context']`) | **The backend is the sole source of truth for the active facility.** The server defines which facility is active in the session (`current_branch`). |
+| **Temporary Facility Selection** | **Component Local State** | React `useState` (Modal / Screen) | Captures unconfirmed user clicks inside a facility picker before the switch is confirmed. |
+| **Switching Progress & UI State** | **Zustand (`useFacilityStore`)** | Memory (Transient Client State) | Tracks `isSwitching: boolean`, `switchError: string \| null`, and modal open/closed state. |
+| **Remembered Facility Preference** | **Client `localStorage`** | `welldone_last_facility_hint` | **HINT ONLY.** May be used to suggest a default selection, but **MUST NOT** be treated as the authoritative current facility. |
+
+---
+
+### 22.4 Facility Context Guard Architecture `[PROPOSED]`
+
+The route hierarchy introduces a contextual gate between authentication and layout:
+
+```text
+<ProtectedRoute>          // 1. Verifies authStore.status === 'authenticated'
+  ↓
+<FacilityContextGuard>    // 2. Resolves GET /apiV1/master-dashboard/context/
+  ↓
+<ProtectedAppShell>       // 3. Renders persistent Header, Sidebar, and Main Canvas
+  ↓
+<Outlet />                // 4. Mounts active route (/dashboard, /users, etc.)
+```
+
+#### Responsibilities of `FacilityContextGuard`:
+- **Loading State**: Displays a workspace preparation screen (`"Initializing workspace... Resolving facility context"`) with branded loading indicator.
+- **Context Error State**: If `GET /apiV1/master-dashboard/context/` fails, renders an isolated recovery screen with a **Retry** action and a **Sign Out** button (preventing trapped sessions).
+- **Zero Facilities State**: If `available_branches.length === 0`, blocks dashboard access and renders a *"No Assigned Facilities"* notification instructing the user to contact their administrator, alongside a **Sign Out** action.
+- **Single Facility State**: If `available_branches.length === 1`, automatically activates that single facility and proceeds immediately into `ProtectedAppShell`.
+- **Multiple Facilities State**:
+  - *Case A (Backend confirmed)*: If the backend context already provides a valid `current_branch` matching one of `available_branches`, the guard proceeds directly to `ProtectedAppShell` without forcing an unnecessary selection screen.
+  - *Case B (Unset context)*: If `current_branch` is null or unassigned, renders an accessible facility selection screen requiring the user to choose an operating branch before entering the dashboard.
+- **Invalid / Revoked Facility State**: If an active facility is revoked on the backend, the guard re-evaluates context and directs the user to select another valid facility.
+
+---
+
+### 22.5 Multi-Facility Behavior Matrix `[PROPOSED]`
+
+| Scenario | System Behavior | UX / Screen Treatment |
+|---|---|---|
+| **User has exactly 1 facility** | Automatically proceed. | Seamless, instantaneous transition directly to `/dashboard`. |
+| **User has multiple facilities (current set)** | Use backend `current_branch`. | Lands on `/dashboard`. Active facility displayed in header with switcher trigger. |
+| **User has multiple facilities (current unset)** | Require explicit selection. | Full-screen facility picker displaying Name and Branch Code with confirmation action. |
+| **User has 0 facilities** | Block application access. | Informational notice: *"Your account has no active facility assignments."* with **Sign Out**. |
+| **Current facility revoked** | Invalidate context query. | If other facilities remain, prompt selection; otherwise show 0-facilities screen. |
+| **Context API failure (500 / Network)** | Retryable boundary. | *"Unable to load facility context"* alert with **Retry** and **Sign Out** buttons. |
+| **Facility switching failure** | Revert client state. | Retain current facility context. Display non-intrusive error toast: *"Failed to switch facility."* |
+| **Session / Token expires** | Centralized 401 handling. | Token refresh attempted. On failure, `authStore.logout()` triggers redirect to `/login`. |
+
+---
+
+### 22.6 Facility-Scoped Server State & Invalidation Rules `[PROPOSED]`
+
+Because clinical data, roles, and service catalogs are strictly tenant- and facility-scoped, changing active facility invalidates all facility-scoped query caches:
+
+#### Known Existing Facility-Scoped Queries:
+1. `['dashboard', 'context']`: Active facility details and branch memberships.
+2. `['dashboard', 'permissions']`: Role capabilities (a user can be Doctor Owner in Hospital A, but Staff in Clinic B).
+3. `['dashboard', 'modules']`: Active service catalog and quick-access shortcuts enabled for that facility.
+4. `['dashboard', 'summary']`: Daily operational KPIs, consultation counts, patient footfall, and revenue.
+
+#### Future Facility-Scoped Queries (Planned):
+- Administrative directories: `['users']`, `['groups']`, `['departments']`, `['staff']`, `['doctors']`, `['services']`.
+*(Note: These APIs are under design and do not yet exist on the backend).*
+
+#### Cache Invalidation Action:
+```typescript
+// On confirmed facility change:
+await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+queryClient.removeQueries({ queryKey: ['domain'] }) // Purges stale facility data from client memory
+```
+
+---
+
+### 22.7 Development Mock Authentication & Context Strategy `[CONFIRMED]`
+
+To allow rapid frontend development when the Master Dashboard backend is unreachable, the system incorporates an offline mock development layer governed by:
+
+```bash
+VITE_USE_MOCK_AUTH=true
+```
+
+#### Fictional Personas (`DEV_USERS` — STRICTLY DEVELOPMENT ONLY):
+- **User 1 (Admin / Owner)**:
+  - Credentials: `9999900001` / `Dev@123`
+  - Context: 2 facilities (`101: Welldone Central Hospital`, `102: Welldone Express Clinic`), `current_branch: 101`
+  - Groups: `Admin Group`, `Doctor Group`
+- **User 2 (Doctor)**:
+  - Credentials: `9999900002` / `Dev@123`
+  - Context: 1 facility (`101: Welldone Central Hospital`), `current_branch: 101`
+  - Groups: `Doctor Group`
+- **User 3 (Receptionist)**:
+  - Credentials: `9999900003` / `Dev@123`
+  - Context: 1 facility (`101: Welldone Central Hospital`), `current_branch: 101`
+  - Groups: `Reception Group`
+
+#### Development Guardrails:
+- **No DevUserSwitcher**: Personas must authenticate through the standard `/login` credentials form.
+- **No Auth Bypass**: Routes remain strictly protected behind `ProtectedRoute`.
+- **No Demo Buttons**: The login UI remains identical to production.
+- **Strict Isolation**: When `VITE_USE_MOCK_AUTH=false`, all authentication and context calls route strictly to the live Master Dashboard BFF.
+
 | **Dashboard Widgets** | *Pending* | Banner, quick access, appointment roster, footfall, occupancy, revenue widgets |
 | **Grid Canvas & Customization** | *Pending* | `react-grid-layout` integration, drag-and-drop, card resizing, widget library |
 | **Zustand Client Stores** | *Pending* | Dashboard layout persistence and UI preference stores not created yet |

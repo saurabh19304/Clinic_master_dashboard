@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ChevronDown, User, Building, Shield, LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/hooks/useAuth'
@@ -14,6 +15,7 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
   avatarUrl = 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=150&auto=format&fit=crop&q=80',
   className,
 }) => {
+  const navigate = useNavigate()
   const { logout } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -96,7 +98,11 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
           <button
             type="button"
             role="menuitem"
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50"
+            onClick={() => {
+              setIsOpen(false)
+              navigate('/select-facility')
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
           >
             <Building className="h-4 w-4 text-slate-400" />
             <span>Switch Facility</span>

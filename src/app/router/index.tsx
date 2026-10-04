@@ -1,9 +1,13 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from './ProtectedRoute'
+import { FacilityContextGuard } from '@/features/dashboard/components/facility/FacilityContextGuard'
 import { ProtectedAppShell } from '../layout/ProtectedAppShell'
 
 // Public Pages
 import { LoginPage } from '@/features/auth/pages/LoginPage'
+
+// Facility Selection Page
+import { FacilitySelectionPage } from '@/features/dashboard/pages/FacilitySelectionPage'
 
 // Protected Pages
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
@@ -40,11 +44,23 @@ export const router = createBrowserRouter([
     element: <LoginPage />,
   },
 
+  // Dedicated Facility Selection Flow
+  {
+    path: '/select-facility',
+    element: (
+      <ProtectedRoute>
+        <FacilitySelectionPage />
+      </ProtectedRoute>
+    ),
+  },
+
   // Protected Routes
   {
     element: (
       <ProtectedRoute>
-        <ProtectedAppShell />
+        <FacilityContextGuard>
+          <ProtectedAppShell />
+        </FacilityContextGuard>
       </ProtectedRoute>
     ),
     children: [

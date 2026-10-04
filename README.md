@@ -5,58 +5,75 @@ This repository contains the standalone frontend application being developed for
 
 ---
 
-## Current Status
-The project is in its early setup phase. The current repository contains the initial frontend project scaffold with the base build tooling, TypeScript configuration, and Tailwind CSS setup. Application features, dashboard widgets, and UI components are not yet implemented.
+## Architecture Overview
+
+The Master Dashboard is built as a standalone, greenfield Single Page Application (SPA):
+
+```text
+Master Dashboard Frontend
+        ↓
+Master Dashboard Backend / BFF (/apiV1/master-dashboard/...)
+        ↓
+Core / other services
+```
+
+- **Backend Separation**: The frontend communicates **exclusively** with its dedicated Master Dashboard Backend / BFF. It does not call Core directly.
+- **Legacy OPD Decoupling**: The legacy OPD frontend and APIs serve solely as historical reference implementations and are **NOT** the permanent API contract.
 
 ---
 
-## Scope
+## Current Status
 
-### Currently Implemented
-- Basic frontend baseline scaffold using Vite, React 19, TypeScript, and Tailwind CSS v4.
-- Initial project tooling (ESLint configuration, build scripts).
-- Foundational architectural decisions documented in [docs/frontend-foundation.md](docs/frontend-foundation.md).
+### Implemented (Done)
+- **Framework & Tooling**: Vite 8, React 19, TypeScript, Tailwind CSS v4, ESLint.
+- **State & Transport**: Centralized Axios client (`apiClient`) with Bearer token interceptor, TanStack Query v5 provider (`QueryProvider`), and Zustand client stores.
+- **Routing & Shell**: React Router DOM tree with public `/login` and protected routes (`/dashboard`, `/users`, `/groups`, `/departments`, `/staff`, `/doctors`, `/permissions`, `/services`) wrapped in persistent `ProtectedAppShell` (collapsible sidebar + header).
+- **Authentication Provider Abstraction**:
+  - `AuthProvider` pluggable contract separating UI from authentication implementations.
+  - `realAuthProvider` integrating with Core `POST /token/` and `POST /apiV1/refresh/`.
+  - `mockAuthProvider` providing offline development authentication with synthetic tokens.
+  - Development personas (`DEV_USERS`) with strict isolation (`VITE_USE_MOCK_AUTH=true`).
+- **Data Layer Contracts**:
+  - `context.types.ts`, `dashboard.service.ts`, `useDashboardContext.ts` for `/context/`
+  - `permissions.types.ts`, `permissions.service.ts`, `useDashboardPermissions.ts` for `/permissions/`
+  - `modules.types.ts`, `modules.service.ts`, `useDashboardModules.ts` for `/modules/`
+  - `summary.types.ts`, `summary.service.ts`, `useDashboardSummary.ts` for `/summary/`
 
-### Planned Functionality (Based on Approved Figma Design)
-The following capabilities are approved target features to be developed:
-- **Application Shell**: Collapsible sidebar navigation, header with global search, notifications, settings, and profile controls.
-- **Customizable Dashboard Canvas**: 2D grid layout supporting widget dragging, reordering, resizing, removal, and layout reset.
-- **Widget Library**: Modal for browsing and adding available widgets onto the canvas.
-- **Clinical & Operational Widgets**:
-  - Welcome Banner card with clinician greeting and summary counts.
-  - Recently Visited services quick-access grid.
-  - Upcoming Appointments list widget.
-  - Analytics and chart widgets (e.g., OPD footfall line chart with data points).
-  - Ward occupancy donut chart / progress visualization.
-  - Revenue summary and sparkline card.
-- **Clinical AI Assistant**: Floating Action Button (FAB) toggling an interactive AI chat/side panel with suggested action chips.
-- **Design System Implementation**: Blue-based Welldone visual language featuring rounded cards, subtle borders, and soft shadows built using accessible primitives.
+### Currently Under Design
+- **Authenticated Dashboard Context**: Hydration of authenticated user identity, doctor profile, active role, and branch memberships.
+- **Facility Context Resolution**: Gateway guard (`FacilityContextGuard`) between authentication and layout shell.
+- **Multi-Facility Selection Flow**: Clean selection UX when accounts have multiple assigned clinics/hospitals and no default active facility.
 
-### Currently Out of Scope
-- **Backend Implementation & Integration**: The backend for the new Master Dashboard is not currently available. Frontend development will use mock/local data where necessary until the backend API contracts are finalized.
-- **DevOps & Production CI/CD Infrastructure**: Deployment pipelines, container definitions, and cloud hosting configurations are not currently in scope.
-- **Inpatient Department (IPD) Workflows**: While certain dashboard widgets display summary metrics that reference IPD data (such as ward bed occupancy rates), full IPD workflow execution, patient admissions, and bed management modules are outside the current implementation scope.
+### Not Yet Confirmed (Backend Decision Required)
+- **Production Facility Switching Contract**: `[UNKNOWN / BACKEND DECISION]`. The backend team has not yet confirmed whether facility switching uses a dedicated BFF endpoint, session cookie update, context header, or scoped token issuance.
+- **Gateway Context Transport**: Final semantics for propagating tenant/facility context to downstream microservices.
+
+### Explicit Non-Goals (Not in this step)
+- User registration / signup flows
+- User and team management
+- User groups and department configuration
+- RBAC and permission policy redesign
+- Dashboard visual redesign
+- Inpatient Department (IPD) clinical workflows
 
 ---
 
 ## Technology Stack
 
-### Currently Installed
+### Currently Installed & Active
 Verified against [package.json](package.json):
 - **Core Framework**: React 19 (`react`, `react-dom`)
+- **Routing**: React Router DOM v7 (`react-router-dom`)
 - **Build Tool & Dev Server**: Vite (`vite`, `@vitejs/plugin-react`)
 - **Language**: TypeScript (`typescript`)
 - **Styling**: Tailwind CSS v4 (`tailwindcss`, `@tailwindcss/vite`)
-- **Code Quality**: ESLint (`eslint`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`)
-
-### Architecturally Approved (Not Yet Installed)
-As documented and approved in [docs/frontend-foundation.md](docs/frontend-foundation.md):
-- **UI Primitives**: `shadcn/ui` (accessible components/primitives built on Radix UI, to be owned directly in the project codebase)
-- **Client / UI State Management**: `Zustand` (strictly for UI state, canvas layouts, drawer visibility, and `localStorage` persistence)
-- **Server State & Data Fetching**: `TanStack Query` (React Query v5) (for asynchronous server state, caching, and loading/error states)
-- **HTTP Transport Client**: `Axios` (for centralized request configuration, interceptors, and error handling)
-- **Analytics & Charting**: `Recharts` (declarative SVG charts for line graphs, donut charts, and sparklines)
-- **Dashboard Grid Engine**: `react-grid-layout` (for 2D matrix positioning, collision handling, widget dragging, and resizing)
+- **UI Primitives**: `@base-ui/react` (shadcn/Base UI Nova style) + `lucide-react`
+- **Client State**: Zustand (`zustand`)
+- **Server State & Caching**: TanStack Query v5 (`@tanstack/react-query`)
+- **HTTP Transport**: Axios (`axios`)
+- **Analytics & Charting**: Recharts (`recharts`)
+- **Dashboard Grid Engine**: `react-grid-layout`
+- **Code Quality**: ESLint (`eslint`)
 
 ---
 

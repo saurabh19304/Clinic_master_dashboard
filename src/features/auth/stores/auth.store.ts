@@ -12,6 +12,8 @@ import axios from 'axios'
 // Synchronous initial token detection to avoid flicker on page reload
 const initialTokens = getStoredTokens()
 
+import { clearFacilitySession } from '@/features/dashboard/utils/facilitySession'
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   status: initialTokens ? 'authenticated' : 'unauthenticated',
   tokens: initialTokens,
@@ -58,6 +60,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: () => {
     clearStoredTokens()
+    clearFacilitySession()
     set({
       tokens: null,
       status: 'unauthenticated',
