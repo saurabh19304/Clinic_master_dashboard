@@ -7,15 +7,11 @@ import { cn } from '@/lib/utils'
 interface DashboardLayoutProps {
   children?: React.ReactNode
   className?: string
-  onResetLayout?: () => void
-  onAddWidgets?: () => void
 }
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   children,
   className,
-  onResetLayout,
-  onAddWidgets,
 }) => {
   // Local state for sidebar expand/collapse (defaults to compact rail on initial load)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
@@ -40,10 +36,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       {/* 2. Right Main Column: Top Header + Main Content Area */}
       <div className="flex flex-1 flex-col overflow-hidden">
         <DashboardHeader />
-        <DashboardMain
-          onResetLayout={onResetLayout}
-          onAddWidgets={onAddWidgets}
-        >
+        <DashboardMain>
           {children}
         </DashboardMain>
       </div>

@@ -1,19 +1,15 @@
 import React from 'react'
-import { ConsoleContainer } from '../console/ConsoleContainer'
+import { Outlet } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 interface DashboardMainProps {
   children?: React.ReactNode
   className?: string
-  onResetLayout?: () => void
-  onAddWidgets?: () => void
 }
 
 export const DashboardMain: React.FC<DashboardMainProps> = ({
   children,
   className,
-  onResetLayout,
-  onAddWidgets,
 }) => {
   return (
     <main
@@ -22,12 +18,7 @@ export const DashboardMain: React.FC<DashboardMainProps> = ({
         className
       )}
     >
-      <ConsoleContainer
-        onResetLayout={onResetLayout}
-        onAddWidgets={onAddWidgets}
-      >
-        {children}
-      </ConsoleContainer>
+      {children ?? <Outlet />}
     </main>
   )
 }

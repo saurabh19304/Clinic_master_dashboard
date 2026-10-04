@@ -1,11 +1,12 @@
 
+import { RouterProvider } from 'react-router-dom'
 import { QueryProvider } from './providers/QueryProvider'
-import { DashboardLayout } from '@/features/dashboard/components/layout/DashboardLayout'
+import { router } from './router'
 
 function App() {
   return (
     <QueryProvider>
-      <DashboardLayout />
+      <RouterProvider router={router} />
     </QueryProvider>
   )
 }
