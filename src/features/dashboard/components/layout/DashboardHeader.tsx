@@ -2,6 +2,7 @@ import React from 'react'
 import { GlobalSearchBar } from '../header/GlobalSearchBar'
 import { HeaderActionGroup } from '../header/HeaderActionGroup'
 import { UserProfileDropdown } from '../header/UserProfileDropdown'
+import { ActiveFacilityBadge } from '../header/ActiveFacilityBadge'
 import { cn } from '@/lib/utils'
 
 interface DashboardHeaderProps {
@@ -23,8 +24,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         <GlobalSearchBar />
       </div>
 
-      {/* Right: Notifications, Help, Settings & Doctor Profile Pill */}
+      {/* Right: Active Facility Badge, Action Icons, & User Profile Pill */}
       <div className="flex items-center gap-3 shrink-0">
+        <ActiveFacilityBadge />
         <HeaderActionGroup />
         <UserProfileDropdown />
       </div>

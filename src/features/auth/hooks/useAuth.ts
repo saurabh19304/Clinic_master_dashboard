@@ -10,6 +10,10 @@ export const useAuth = () => {
   const error = useAuthStore((s) => s.error)
   const isLoggingIn = useAuthStore((s) => s.isLoggingIn)
   const login = useAuthStore((s) => s.login)
+  const loginWithOtp = useAuthStore((s) => s.loginWithOtp)
+  const requestLoginOtp = useAuthStore((s) => s.requestLoginOtp)
+  const requestPasswordResetOtp = useAuthStore((s) => s.requestPasswordResetOtp)
+  const resetPassword = useAuthStore((s) => s.resetPassword)
   const logout = useAuthStore((s) => s.logout)
   const restoreSession = useAuthStore((s) => s.restoreSession)
   const clearError = useAuthStore((s) => s.clearError)
@@ -23,6 +27,10 @@ export const useAuth = () => {
     accessToken: tokens?.access ?? null,
     error,
     login,
+    loginWithOtp,
+    requestLoginOtp,
+    requestPasswordResetOtp,
+    resetPassword,
     logout,
     restoreSession,
     clearError,

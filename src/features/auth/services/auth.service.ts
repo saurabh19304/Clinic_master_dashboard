@@ -1,7 +1,10 @@
 import type {
   AuthTokens,
   LoginCredentials,
+  OtpLoginCredentials,
   RefreshTokenResponse,
+  ResetPasswordPayload,
+  SimpleAuthResponse,
 } from '../types/auth.types'
 import { getAuthProvider } from '../providers'
 
@@ -25,4 +28,40 @@ export const refreshTokenApi = async (
   refreshToken: string
 ): Promise<RefreshTokenResponse> => {
   return getAuthProvider().refreshToken(refreshToken)
+}
+
+/**
+ * Requests an OTP for mobile login.
+ */
+export const requestLoginOtpApi = async (
+  contact: string
+): Promise<SimpleAuthResponse> => {
+  return getAuthProvider().requestLoginOtp(contact)
+}
+
+/**
+ * Authenticates using a verified mobile OTP.
+ */
+export const loginWithOtpApi = async (
+  credentials: OtpLoginCredentials
+): Promise<AuthTokens> => {
+  return getAuthProvider().loginWithOtp(credentials)
+}
+
+/**
+ * Requests an OTP for self-service password reset.
+ */
+export const requestPasswordResetOtpApi = async (
+  contact: string
+): Promise<SimpleAuthResponse> => {
+  return getAuthProvider().requestPasswordResetOtp(contact)
+}
+
+/**
+ * Completes a password reset with OTP and new password.
+ */
+export const resetPasswordApi = async (
+  payload: ResetPasswordPayload
+): Promise<SimpleAuthResponse> => {
+  return getAuthProvider().resetPassword(payload)
 }

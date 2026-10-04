@@ -4,6 +4,7 @@ import type {
   AuthTokens,
   LoginCredentials,
   RefreshTokenResponse,
+  SimpleAuthResponse,
 } from '../types/auth.types'
 
 /**
@@ -22,6 +23,7 @@ const authHttp = axios.create({
 /**
  * Production authentication provider.
  * Interacts directly with the Core backend auth endpoints (/token/ and /apiV1/refresh/).
+ * Explicitly rejects unconfirmed OTP and password reset endpoints until backend contract is signed off.
  */
 export const realAuthProvider: AuthProvider = {
   login: async (credentials: LoginCredentials): Promise<AuthTokens> => {
@@ -37,5 +39,29 @@ export const realAuthProvider: AuthProvider = {
       refresh: refreshToken,
     })
     return response.data
+  },
+
+  requestLoginOtp: async (): Promise<SimpleAuthResponse> => {
+    throw new Error(
+      'Backend OTP login contract is pending confirmation. Set VITE_USE_MOCK_AUTH=true for local development.'
+    )
+  },
+
+  loginWithOtp: async (): Promise<AuthTokens> => {
+    throw new Error(
+      'Backend OTP verification contract is pending confirmation. Set VITE_USE_MOCK_AUTH=true for local development.'
+    )
+  },
+
+  requestPasswordResetOtp: async (): Promise<SimpleAuthResponse> => {
+    throw new Error(
+      'Backend password reset contract is pending confirmation. Set VITE_USE_MOCK_AUTH=true for local development.'
+    )
+  },
+
+  resetPassword: async (): Promise<SimpleAuthResponse> => {
+    throw new Error(
+      'Backend password reset contract is pending confirmation. Set VITE_USE_MOCK_AUTH=true for local development.'
+    )
   },
 }
