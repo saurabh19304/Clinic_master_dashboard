@@ -45,6 +45,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         } else if (err.message) {
           errorMessage = err.message
         }
+      } else if (err instanceof Error) {
+        errorMessage = err.message
       }
       set({
         error: errorMessage,

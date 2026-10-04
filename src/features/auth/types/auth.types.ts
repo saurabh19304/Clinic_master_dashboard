@@ -18,6 +18,11 @@ export interface RefreshTokenResponse {
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
 
+export interface AuthProvider {
+  login: (credentials: LoginCredentials) => Promise<AuthTokens>
+  refreshToken: (refreshToken: string) => Promise<RefreshTokenResponse>
+}
+
 export interface AuthState {
   status: AuthStatus
   tokens: AuthTokens | null
