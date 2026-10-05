@@ -1,5 +1,6 @@
 import type { DashboardContext, DashboardBranch } from '../types/context.types'
 import { normalizeDashboardContext } from '../types/context.types'
+import type { DashboardPermissions } from '../types/permissions.types'
 import { DEV_USERS } from '@/features/auth/config/devUsers'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 
@@ -79,6 +80,7 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
 
   let roleInfo = {
     id: 8,
+    key: 'admin',
     name: activeUser.roleContext,
     permissions: ['*'],
   }
@@ -88,6 +90,7 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
     // Admin / Owner
     roleInfo = {
       id: 8,
+      key: 'admin',
       name: 'Facility Owner / Admin',
       permissions: ['*'],
     }
@@ -100,8 +103,17 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
     // Doctor
     roleInfo = {
       id: 4,
+      key: 'doctor',
       name: 'Doctor',
-      permissions: ['opd.view', 'patients.view', 'prescriptions.manage'],
+      permissions: [
+        'dashboard.view',
+        'dashboard_summary.view',
+        'modules.view',
+        'appointments.view',
+        'opd.view',
+        'patients.view',
+        'prescriptions.manage',
+      ],
     }
     doctorInfo = {
       id: 'doc-dev-002',
@@ -112,8 +124,17 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
     // Receptionist
     roleInfo = {
       id: 6,
+      key: 'receptionist',
       name: 'Receptionist',
-      permissions: ['reception.view', 'appointments.create', 'billing.view'],
+      permissions: [
+        'dashboard.view',
+        'dashboard_summary.view',
+        'modules.view',
+        'appointments.view',
+        'reception.view',
+        'appointments.create',
+        'billing.view',
+      ],
     }
     doctorInfo = null
   }
@@ -135,4 +156,26 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
   }
 
   return normalizeDashboardContext(rawContext)
+}
+
+/**
+ * Generates development-only mock dashboard permissions.
+ * Active strictly when VITE_USE_MOCK_AUTH=true.
+ */
+export const getMockDashboardPermissions = async (): Promise<DashboardPermissions> => {
+  const context = await getMockDashboardContext()
+  const role = context.role
+  const currentBranch = context.currentBranch
+
+  return {
+    facility_id: currentBranch?.id || 101,
+    role: {
+      id: role?.id || 8,
+      key: role?.key || 'admin',
+      label: role?.name || 'Administrator',
+      source: 'facility_membership',
+    },
+    permissions: role?.permissions || ['*'],
+    mapping_version: 'v1.0-mock',
+  }
 }

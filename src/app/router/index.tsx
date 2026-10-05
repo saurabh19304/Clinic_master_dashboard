@@ -18,6 +18,7 @@ import { StaffPage } from '@/features/staff/pages/StaffPage'
 import { DoctorsPage } from '@/features/doctors/pages/DoctorsPage'
 import { PermissionsPage } from '@/features/permissions/pages/PermissionsPage'
 import { ServicesPage } from '@/features/services/pages/ServicesPage'
+import { PermissionRoute } from './PermissionRoute'
 
 /**
  * Master Dashboard Application Route Tree:
@@ -74,27 +75,51 @@ export const router = createBrowserRouter([
       },
       {
         path: '/users',
-        element: <UsersPage />,
+        element: (
+          <PermissionRoute permission="users.view">
+            <UsersPage />
+          </PermissionRoute>
+        ),
       },
       {
         path: '/groups',
-        element: <GroupsPage />,
+        element: (
+          <PermissionRoute permission="groups.view">
+            <GroupsPage />
+          </PermissionRoute>
+        ),
       },
       {
         path: '/departments',
-        element: <DepartmentsPage />,
+        element: (
+          <PermissionRoute permission="departments.view">
+            <DepartmentsPage />
+          </PermissionRoute>
+        ),
       },
       {
         path: '/staff',
-        element: <StaffPage />,
+        element: (
+          <PermissionRoute permission="staff.view">
+            <StaffPage />
+          </PermissionRoute>
+        ),
       },
       {
         path: '/doctors',
-        element: <DoctorsPage />,
+        element: (
+          <PermissionRoute permission="doctors.view">
+            <DoctorsPage />
+          </PermissionRoute>
+        ),
       },
       {
         path: '/permissions',
-        element: <PermissionsPage />,
+        element: (
+          <PermissionRoute permission="permissions.manage">
+            <PermissionsPage />
+          </PermissionRoute>
+        ),
       },
       {
         path: '/services',

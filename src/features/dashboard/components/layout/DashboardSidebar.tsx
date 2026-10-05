@@ -14,6 +14,8 @@ import {
 import { BrandLogo } from '../header/BrandLogo'
 import { SidebarToggle } from '../header/SidebarToggle'
 import { cn } from '@/lib/utils'
+import { usePermissions } from '@/features/auth/hooks/usePermissions'
+import { useDashboardContext } from '@/features/dashboard/hooks/useDashboardContext'
 
 interface DashboardSidebarProps {
   isCollapsed: boolean
@@ -47,6 +49,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onToggle,
   className,
 }) => {
+  const { can } = usePermissions()
+  const { data: context } = useDashboardContext()
+
   // Primary navigation items - consistent in both collapsed rail and expanded sidebar
   const mainNavItems = [
     { label: 'Dashboard', path: '/dashboard', icon: Home, isRoute: true },
@@ -54,15 +59,30 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     { label: 'Well - Done AI', path: '#ai', icon: WelldoneAiIcon, isRoute: false },
   ]
 
-  // Control Center administration items
+  // Control Center administration items with required permissions
   const adminNavItems = [
-    { label: 'Users', path: '/users', icon: Users },
-    { label: 'User Groups', path: '/groups', icon: UsersRound },
-    { label: 'Departments', path: '/departments', icon: Building2 },
-    { label: 'Staff', path: '/staff', icon: UserCheck },
-    { label: 'Doctors', path: '/doctors', icon: Stethoscope },
-    { label: 'Permissions', path: '/permissions', icon: ShieldCheck },
+    { label: 'Users', path: '/users', icon: Users, permission: 'users.view' },
+    { label: 'User Groups', path: '/groups', icon: UsersRound, permission: 'groups.view' },
+    { label: 'Departments', path: '/departments', icon: Building2, permission: 'departments.view' },
+    { label: 'Staff', path: '/staff', icon: UserCheck, permission: 'staff.view' },
+    { label: 'Doctors', path: '/doctors', icon: Stethoscope, permission: 'doctors.view' },
+    { label: 'Permissions', path: '/permissions', icon: ShieldCheck, permission: 'permissions.manage' },
   ]
+
+  // Dynamically filter admin navigation by facility-scoped capability
+  const visibleAdminItems = adminNavItems.filter((item) => can(item.permission))
+
+  const userName = context?.user?.name || 'Healthcare User'
+  const roleName = context?.role?.name || 'Practitioner'
+  const initials =
+    userName
+      .replace(/^(dr|mr|mrs|ms)\.?\s+/i, '')
+      .trim()
+      .split(/\s+/)
+      .map((w) => w[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'WD'
 
   return (
     <aside
@@ -132,29 +152,32 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               )
             })}
 
-            <div className="my-2 h-px w-8 bg-slate-200" />
-
-            {/* Admin Rail Icons */}
-            {adminNavItems.map((item) => {
-              const Icon = item.icon
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  title={item.label}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex h-9 w-9 items-center justify-center rounded-xl transition-colors',
-                      isActive
-                        ? 'bg-blue-50 text-[#0F56B3] font-semibold'
-                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
-                    )
-                  }
-                >
-                  <Icon className="h-[18px] w-[18px] stroke-[1.8]" />
-                </NavLink>
-              )
-            })}
+            {/* Admin Rail Icons: Rendered only if user has authorized items */}
+            {visibleAdminItems.length > 0 && (
+              <>
+                <div className="my-2 h-px w-8 bg-slate-200" />
+                {visibleAdminItems.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      title={item.label}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex h-9 w-9 items-center justify-center rounded-xl transition-colors',
+                          isActive
+                            ? 'bg-blue-50 text-[#0F56B3] font-semibold'
+                            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
+                        )
+                      }
+                    >
+                      <Icon className="h-[18px] w-[18px] stroke-[1.8]" />
+                    </NavLink>
+                  )
+                })}
+              </>
+            )}
           </div>
         ) : (
           /* Expanded View */
@@ -209,37 +232,39 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               </nav>
             </div>
 
-            {/* CONTROL CENTER / ADMINISTRATION Section */}
-            <div>
-              <div className="px-2.5 pt-3 pb-2">
-                <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                  Control Center
-                </span>
-              </div>
+            {/* CONTROL CENTER / ADMINISTRATION Section: Conditionally displayed */}
+            {visibleAdminItems.length > 0 && (
+              <div>
+                <div className="px-2.5 pt-3 pb-2">
+                  <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                    Control Center
+                  </span>
+                </div>
 
-              <nav className="space-y-1">
-                {adminNavItems.map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      className={({ isActive }) =>
-                        cn(
-                          'group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors',
-                          isActive
-                            ? 'bg-blue-50/80 text-[#0F56B3] font-semibold'
-                            : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                        )
-                      }
-                    >
-                      <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.8]" />
-                      <span className="truncate">{item.label}</span>
-                    </NavLink>
-                  )
-                })}
-              </nav>
-            </div>
+                <nav className="space-y-1">
+                  {visibleAdminItems.map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        className={({ isActive }) =>
+                          cn(
+                            'group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors',
+                            isActive
+                              ? 'bg-blue-50/80 text-[#0F56B3] font-semibold'
+                              : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                          )
+                        }
+                      >
+                        <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.8]" />
+                        <span className="truncate">{item.label}</span>
+                      </NavLink>
+                    )
+                  })}
+                </nav>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -249,32 +274,24 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         {isCollapsed ? (
           <div className="flex justify-center pb-1">
             <div
-              title="Navin Waghmare (Pro)"
-              className="h-9 w-9 overflow-hidden rounded-full ring-1 ring-slate-200 shadow-2xs cursor-pointer hover:ring-slate-300 transition-all"
+              title={`${userName} (${roleName})`}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0F56B3]/10 text-[#0F56B3] ring-1 ring-slate-200 text-xs font-semibold shadow-2xs cursor-pointer hover:ring-slate-300 transition-all"
             >
-              <img
-                src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80"
-                alt="Navin Waghmare"
-                className="h-full w-full object-cover"
-              />
+              <span>{initials}</span>
             </div>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2.5 rounded-2xl p-2 hover:bg-slate-100/70 transition-colors cursor-pointer border border-transparent hover:border-slate-200/60">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 overflow-hidden rounded-full ring-1 ring-slate-200 shadow-2xs shrink-0">
-                <img
-                  src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80"
-                  alt="Navin Waghmare"
-                  className="h-full w-full object-cover"
-                />
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0F56B3]/10 text-[#0F56B3] ring-1 ring-slate-200 text-xs font-semibold shadow-2xs shrink-0">
+                <span>{initials}</span>
               </div>
               <div className="min-w-0 flex flex-col">
                 <span className="text-sm font-semibold text-slate-900 truncate leading-snug">
-                  Navin Waghmare
+                  {userName}
                 </span>
-                <span className="text-xs font-medium text-slate-400 leading-none">
-                  Pro
+                <span className="text-xs font-medium text-slate-400 leading-none truncate max-w-[120px]">
+                  {roleName}
                 </span>
               </div>
             </div>

@@ -21,6 +21,7 @@ export interface DashboardDoctorInfo {
 
 export interface DashboardRoleInfo {
   id?: string | number
+  key?: string
   name?: string
   permissions?: string[]
   [key: string]: unknown
