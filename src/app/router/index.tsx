@@ -18,7 +18,6 @@ import { StaffPage } from '@/features/staff/pages/StaffPage'
 import { DoctorsPage } from '@/features/doctors/pages/DoctorsPage'
 import { PermissionsPage } from '@/features/permissions/pages/PermissionsPage'
 import { ServicesPage } from '@/features/services/pages/ServicesPage'
-import { PermissionRoute } from './PermissionRoute'
 
 /**
  * Master Dashboard Application Route Tree:
@@ -73,53 +72,33 @@ export const router = createBrowserRouter([
         path: '/dashboard',
         element: <DashboardPage />,
       },
+      // RBAC_BACKEND_CONTRACT_PENDING: Backend authorization keys for administrative pages
+      // (/users, /groups, /departments, /staff, /doctors, /permissions) are not yet confirmed by the backend.
+      // In accordance with Phase 3 specifications, we do not invent fake permission strings (e.g. 'users.view').
+      // These routes remain guarded by ProtectedRoute and FacilityContextGuard.
       {
         path: '/users',
-        element: (
-          <PermissionRoute permission="users.view">
-            <UsersPage />
-          </PermissionRoute>
-        ),
+        element: <UsersPage />,
       },
       {
         path: '/groups',
-        element: (
-          <PermissionRoute permission="groups.view">
-            <GroupsPage />
-          </PermissionRoute>
-        ),
+        element: <GroupsPage />,
       },
       {
         path: '/departments',
-        element: (
-          <PermissionRoute permission="departments.view">
-            <DepartmentsPage />
-          </PermissionRoute>
-        ),
+        element: <DepartmentsPage />,
       },
       {
         path: '/staff',
-        element: (
-          <PermissionRoute permission="staff.view">
-            <StaffPage />
-          </PermissionRoute>
-        ),
+        element: <StaffPage />,
       },
       {
         path: '/doctors',
-        element: (
-          <PermissionRoute permission="doctors.view">
-            <DoctorsPage />
-          </PermissionRoute>
-        ),
+        element: <DoctorsPage />,
       },
       {
         path: '/permissions',
-        element: (
-          <PermissionRoute permission="permissions.manage">
-            <PermissionsPage />
-          </PermissionRoute>
-        ),
+        element: <PermissionsPage />,
       },
       {
         path: '/services',

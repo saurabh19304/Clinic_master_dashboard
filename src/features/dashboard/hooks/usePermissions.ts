@@ -1,1 +1,5 @@
-export { usePermissions, type UsePermissionsReturn } from '@/features/auth/hooks/usePermissions'
+export {
+  usePermissions,
+  type UsePermissionsReturn,
+  type PermissionMatchMode,
+} from '@/features/auth/hooks/usePermissions'

@@ -2,26 +2,30 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ShieldAlert, ArrowLeft } from 'lucide-react'
 
-interface AccessDeniedProps {
+export interface AccessDeniedProps {
   title?: string
   message?: string
-  requiredPermission?: string | string[]
 }
 
 /**
  * AccessDenied: Reusable 403 Forbidden presentation for restricted routes and actions.
+ *
+ * Communicates:
+ * - Access denied
+ * - The user is authenticated but does not have permission for this resource.
+ * - Provides a sensible way to return to the dashboard.
+ * - Does not expose backend implementation details.
  */
 export const AccessDenied: React.FC<AccessDeniedProps> = ({
-  title = 'Access Restricted',
-  message = 'You do not have the required permissions to access this administrative resource in your current facility.',
-  requiredPermission,
+  title = 'Access Denied',
+  message = 'You are signed in, but your role in the active facility does not have permission to access this resource.',
 }) => {
   const navigate = useNavigate()
 
   return (
     <section
-      aria-label="Access Restricted"
-      className="flex flex-1 flex-col items-center justify-center rounded-[24px] border border-slate-200/80 bg-white p-6 sm:p-10 shadow-2xs text-center"
+      aria-label="Access Denied"
+      className="flex flex-1 flex-col items-center justify-center rounded-[24px] border border-slate-200/80 bg-white p-6 sm:p-10 shadow-2xs text-center min-h-[400px]"
     >
       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 ring-8 ring-amber-50/50">
         <ShieldAlert className="h-7 w-7" />
@@ -34,13 +38,6 @@ export const AccessDenied: React.FC<AccessDeniedProps> = ({
       <p className="mt-2 text-xs text-slate-500 max-w-md leading-relaxed">
         {message}
       </p>
-
-      {requiredPermission && (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1 text-[11px] font-mono font-medium text-amber-800">
-          <span>Required:</span>
-          <span>{Array.isArray(requiredPermission) ? requiredPermission.join(', ') : requiredPermission}</span>
-        </div>
-      )}
 
       <div className="mt-6">
         <button
@@ -55,3 +52,4 @@ export const AccessDenied: React.FC<AccessDeniedProps> = ({
     </section>
   )
 }
+

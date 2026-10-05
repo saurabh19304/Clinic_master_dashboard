@@ -1,67 +1,136 @@
-import { useMemo } from 'react'
+import { useMemo, useCallback } from 'react'
 import { useDashboardContext } from '@/features/dashboard/hooks/useDashboardContext'
 
+export type PermissionMatchMode = 'any' | 'all'
+
 export interface UsePermissionsReturn {
+  /**
+   * Set of effective permissions granted in the active facility context.
+   */
   permissions: Set<string>
-  can: (permission: string | string[], matchMode?: 'any' | 'all') => boolean
-  roleKey: string | null
-  roleName: string | null
+
+  /**
+   * Checks whether the user has access.
+   * - If user possesses '*', always returns true.
+   * - If a single permission string is provided, performs an exact match.
+   * - If an array is provided, semantics are controlled by `matchMode` (default: 'any').
+   *   - 'any': returns true if ANY of the permissions are granted.
+   *   - 'all': returns true only if ALL of the permissions are granted.
+   * - Null, undefined, or empty permissions fail closed (return false).
+   */
+  can: (
+    permission: string | string[] | null | undefined,
+    matchMode?: PermissionMatchMode
+  ) => boolean
+
+  /**
+   * Explicit helper: returns true if user has wildcard '*' or AT LEAST ONE of the requested permissions.
+   * Fails closed (returns false) if permissions array is empty, null, or undefined.
+   */
+  canAny: (permissions: string[] | null | undefined) => boolean
+
+  /**
+   * Explicit helper: returns true if user has wildcard '*' or ALL of the requested permissions.
+   * Fails closed (returns false) if permissions array is empty, null, or undefined.
+   */
+  canAll: (permissions: string[] | null | undefined) => boolean
+
+  /**
+   * True only if user possesses confirmed superuser wildcard '*'.
+   * Strictly derived from permissions, never inferred from role names or IDs.
+   */
   isAdmin: boolean
+
+  /**
+   * Whether the dashboard context is currently loading.
+   */
   isLoading: boolean
 }
 
 /**
- * usePermissions: Unified authorization hook for Master Dashboard.
- * Reads effective facility-scoped permissions from the authenticated dashboard context.
+ * usePermissions: Core facility-scoped authorization hook for Master Dashboard.
  *
  * Rules:
- * - Wildcard '*' grants access to all capabilities (Admin / Facility Owner).
- * - Matching handles both single permission string and array of permission strings.
- * - Does NOT hardcode numeric role checks.
+ * 1. Wildcard '*' grants access to all capabilities.
+ * 2. Exact match for specific permission strings (e.g. can('dashboard.view')).
+ * 3. Array semantics: defaults to 'any', explicitly configurable with 'all' or via canAny() / canAll().
+ * 4. Fails closed on null, undefined, or empty permissions.
+ * 5. Does not throw if context is temporarily unavailable or loading.
+ * 6. Does not calculate inherited permissions or infer access from role names/IDs.
  */
 export const usePermissions = (): UsePermissionsReturn => {
   const { data: context, isLoading } = useDashboardContext()
 
-  const role = context?.role
-  const roleName = role?.name ?? null
-  const roleKey =
-    role?.key ??
-    (roleName ? roleName.toLowerCase().replace(/[^a-z0-9]+/g, '_') : null)
-
-  const permissions = useMemo(() => new Set(role?.permissions ?? []), [role?.permissions])
-
-  const isAdmin = useMemo(() => {
-    return (
-      permissions.has('*') ||
-      roleKey === 'admin' ||
-      roleKey === 'facility_owner_admin' ||
-      roleKey === 'doctor_owner'
+  const permissions = useMemo(() => {
+    const rawList = context?.role?.permissions
+    if (!Array.isArray(rawList)) {
+      return new Set<string>()
+    }
+    return new Set<string>(
+      rawList.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
     )
-  }, [permissions, roleKey])
+  }, [context?.role?.permissions])
 
-  const can = useMemo(() => {
-    return (permission: string | string[], matchMode: 'any' | 'all' = 'any'): boolean => {
-      // Superuser wildcard grants full capability
+  const isAdmin = useMemo(() => permissions.has('*'), [permissions])
+
+  const canAny = useCallback(
+    (perms: string[] | null | undefined): boolean => {
+      if (!perms || perms.length === 0) {
+        return false // fail closed
+      }
+      if (permissions.has('*')) {
+        return true
+      }
+      return perms.some((p) => typeof p === 'string' && permissions.has(p))
+    },
+    [permissions]
+  )
+
+  const canAll = useCallback(
+    (perms: string[] | null | undefined): boolean => {
+      if (!perms || perms.length === 0) {
+        return false // fail closed
+      }
+      if (permissions.has('*')) {
+        return true
+      }
+      return perms.every((p) => typeof p === 'string' && permissions.has(p))
+    },
+    [permissions]
+  )
+
+  const can = useCallback(
+    (
+      permission: string | string[] | null | undefined,
+      matchMode: PermissionMatchMode = 'any'
+    ): boolean => {
+      // Null, undefined, or empty fails closed
+      if (!permission) {
+        return false
+      }
+
       if (permissions.has('*')) {
         return true
       }
 
       if (Array.isArray(permission)) {
-        if (permission.length === 0) return true
-        return matchMode === 'all'
-          ? permission.every((p) => permissions.has(p))
-          : permission.some((p) => permissions.has(p))
+        return matchMode === 'all' ? canAll(permission) : canAny(permission)
       }
 
-      return permissions.has(permission)
-    }
-  }, [permissions])
+      if (typeof permission === 'string' && permission.trim().length > 0) {
+        return permissions.has(permission)
+      }
+
+      return false
+    },
+    [permissions, canAny, canAll]
+  )
 
   return {
     permissions,
     can,
-    roleKey,
-    roleName,
+    canAny,
+    canAll,
     isAdmin,
     isLoading,
   }

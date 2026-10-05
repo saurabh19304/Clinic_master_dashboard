@@ -1,20 +1,35 @@
 import React from 'react'
-import { usePermissions } from '@/features/auth/hooks/usePermissions'
+import { usePermissions, type PermissionMatchMode } from '@/features/auth/hooks/usePermissions'
 import { AccessDenied } from '@/components/shared/AccessDenied'
 
-interface PermissionRouteProps {
+export interface PermissionRouteProps {
   permission: string | string[]
   children: React.ReactNode
+  matchMode?: PermissionMatchMode
 }
 
 /**
- * Route-level authorization guard.
- * Verifies that the authenticated user possesses the required facility-scoped
- * permission before rendering the target page. Renders AccessDenied if unauthorized.
+ * PermissionRoute: Route-level authorization guard.
+ *
+ * Behavior:
+ * - Verifies that the authenticated user possesses the required facility-scoped
+ *   permission before rendering the target page.
+ * - Renders AccessDenied (403 Forbidden) if unauthorized.
+ * - Does NOT redirect to /login.
+ *
+ * Architecture Hierarchy:
+ *   Authentication (ProtectedRoute)
+ *       ↓
+ *   Facility Context (FacilityContextGuard)
+ *       ↓
+ *   Authorization (PermissionRoute)
+ *       ↓
+ *   Application Page
  */
 export const PermissionRoute: React.FC<PermissionRouteProps> = ({
   permission,
   children,
+  matchMode = 'any',
 }) => {
   const { can, isLoading } = usePermissions()
 
@@ -26,9 +41,10 @@ export const PermissionRoute: React.FC<PermissionRouteProps> = ({
     )
   }
 
-  if (!can(permission)) {
-    return <AccessDenied requiredPermission={permission} />
+  if (!can(permission, matchMode)) {
+    return <AccessDenied />
   }
 
   return <>{children}</>
 }
+

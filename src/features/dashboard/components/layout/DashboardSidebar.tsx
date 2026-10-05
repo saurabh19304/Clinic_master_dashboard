@@ -59,18 +59,38 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     { label: 'Well - Done AI', path: '#ai', icon: WelldoneAiIcon, isRoute: false },
   ]
 
-  // Control Center administration items with required permissions
-  const adminNavItems = [
-    { label: 'Users', path: '/users', icon: Users, permission: 'users.view' },
-    { label: 'User Groups', path: '/groups', icon: UsersRound, permission: 'groups.view' },
-    { label: 'Departments', path: '/departments', icon: Building2, permission: 'departments.view' },
-    { label: 'Staff', path: '/staff', icon: UserCheck, permission: 'staff.view' },
-    { label: 'Doctors', path: '/doctors', icon: Stethoscope, permission: 'doctors.view' },
-    { label: 'Permissions', path: '/permissions', icon: ShieldCheck, permission: 'permissions.manage' },
+  interface NavItem {
+    label: string
+    path: string
+    icon: React.ComponentType<{ className?: string }>
+    isRoute?: boolean
+    permission?: string
+  }
+
+  // Control Center administration items
+  // RBAC_BACKEND_CONTRACT_PENDING: Backend authorization keys for administrative pages
+  // (users, groups, departments, staff, doctors, permissions) are not yet confirmed by the backend.
+  // We do NOT invent fake permission strings (e.g. 'users.view').
+  // These entries are preserved until backend contract definition is finalized.
+  const adminNavItems: NavItem[] = [
+    { label: 'Users', path: '/users', icon: Users },
+    { label: 'User Groups', path: '/groups', icon: UsersRound },
+    { label: 'Departments', path: '/departments', icon: Building2 },
+    { label: 'Staff', path: '/staff', icon: UserCheck },
+    { label: 'Doctors', path: '/doctors', icon: Stethoscope },
+    { label: 'Permissions', path: '/permissions', icon: ShieldCheck },
   ]
 
-  // Dynamically filter admin navigation by facility-scoped capability
-  const visibleAdminItems = adminNavItems.filter((item) => can(item.permission))
+  // Gating helper: only filters when a confirmed permission is attached.
+  // Unconfirmed/pending items without permission requirements remain preserved.
+  const isItemVisible = (item: NavItem) => {
+    if (!item.permission) {
+      return true
+    }
+    return can(item.permission)
+  }
+
+  const visibleAdminItems = adminNavItems.filter(isItemVisible)
 
   const userName = context?.user?.name || 'Healthcare User'
   const roleName = context?.role?.name || 'Practitioner'

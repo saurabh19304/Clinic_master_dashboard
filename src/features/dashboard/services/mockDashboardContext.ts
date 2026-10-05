@@ -105,15 +105,7 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
       id: 4,
       key: 'doctor',
       name: 'Doctor',
-      permissions: [
-        'dashboard.view',
-        'dashboard_summary.view',
-        'modules.view',
-        'appointments.view',
-        'opd.view',
-        'patients.view',
-        'prescriptions.manage',
-      ],
+      permissions: ['opd.view', 'patients.view', 'prescriptions.manage'],
     }
     doctorInfo = {
       id: 'doc-dev-002',
@@ -126,15 +118,7 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
       id: 6,
       key: 'receptionist',
       name: 'Receptionist',
-      permissions: [
-        'dashboard.view',
-        'dashboard_summary.view',
-        'modules.view',
-        'appointments.view',
-        'reception.view',
-        'appointments.create',
-        'billing.view',
-      ],
+      permissions: ['reception.view', 'appointments.create', 'billing.view'],
     }
     doctorInfo = null
   }
