@@ -49,17 +49,30 @@ The following endpoints are implemented and confirmed by the BFF team on branch 
 6. **Appointments**: `GET /apiV1/master-dashboard/appointments/` — Today's appointment queue with status filtering.
 
 ### B. Pending Backend Contracts (Awaiting BFF Specification & Deployment)
-The following features are designed in Figma but await confirmed BFF contracts:
-1. **Roles CRUD**: `GET /roles/`, `POST /roles/`, `PUT /roles/:id/`, `DELETE /roles/:id/`
-2. **Users CRUD**: `GET /users/`, `POST /users/`, `PUT /users/:id/`, `DELETE /users/:id/`
-3. **User Groups CRUD**: `GET /groups/`, `POST /groups/`, `PUT /groups/:id/`, `DELETE /groups/:id/`
-4. **Departments Catalog**: `GET /departments/`
-5. **Canonical Permission Catalog**: `GET /permissions/catalog/`
-6. **Role/Permission Assignment Contract**: Payload schema for attaching capabilities to custom roles.
-7. **Group/Role Assignment Contract**: Payload schema for linking roles to user groups.
-8. **User/Role Assignment Contract**: Facility-scoped role assignment.
-9. **User/Group Assignment Contract**: Group membership mapping.
-10. **Facility Switching Contract**: `POST /apiV1/master-dashboard/facility-session/`
+The following features are designed in Figma but await confirmed BFF contracts.
+
+> [!WARNING]
+> **PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.**
+> The following endpoints are **NOT** confirmed backend contracts:
+> - `GET /apiV1/master-dashboard/roles/`
+> - `GET /apiV1/master-dashboard/roles/:id/`
+> - `POST /apiV1/master-dashboard/roles/`
+> - `PUT /apiV1/master-dashboard/roles/:id/`
+> - `DELETE /apiV1/master-dashboard/roles/`
+> - `GET /apiV1/master-dashboard/permissions/catalog/`
+>
+> Do NOT present these as the "future BFF switch" as though their paths have already been agreed.
+
+1. **Roles CRUD**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation. (Consumes `rolesService` abstraction, currently backed by `mockRolesStore`).
+2. **Canonical Permission Catalog**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation. (Currently backed by typed catalog definitions in `DEFAULT_PERMISSION_CATALOG_DEFINITIONS`).
+3. **Users CRUD**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.
+4. **User Groups CRUD**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.
+5. **Departments Catalog**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.
+6. **Role/Permission Assignment Contract**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.
+7. **Group/Role Assignment Contract**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.
+8. **User/Role Assignment Contract**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.
+9. **User/Group Assignment Contract**: PENDING BACKEND CONTRACT — endpoint path, method, payload and response schema require backend confirmation.
+10. **Facility Switching Contract**: PENDING BACKEND CONTRACT — mechanism and payload require backend confirmation.
 
 ### C. Frontend Mock Only (Offline Development & Prototype Layer)
 1. In-memory and session-backed stores for newly created Roles, Users, and Groups.

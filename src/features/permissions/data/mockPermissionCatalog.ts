@@ -27,6 +27,9 @@ export const FIGMA_PERMISSION_MODULES: ModuleMetadata[] = [
 /**
  * Explicit, data-driven Permission Catalog.
  *
+ * PENDING BACKEND CONTRACT — endpoint path, method, payload and
+ * response schema require backend confirmation.
+ *
  * NOTE: Keys are declared explicitly here as catalog contract items.
  * They are NOT computed by ad-hoc string concatenation in components.
  */

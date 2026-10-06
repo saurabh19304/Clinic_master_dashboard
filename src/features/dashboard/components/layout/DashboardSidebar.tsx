@@ -78,7 +78,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     { label: 'Departments', path: '/departments', icon: Building2 },
     { label: 'Staff', path: '/staff', icon: UserCheck },
     { label: 'Doctors', path: '/doctors', icon: Stethoscope },
-    { label: 'Permissions', path: '/permissions', icon: ShieldCheck },
+    { label: 'Roles', path: '/roles', icon: ShieldCheck },
   ]
 
   // Gating helper: only filters when a confirmed permission is attached.

@@ -17,8 +17,10 @@ import { GroupsPage } from '@/features/groups/pages/GroupsPage'
 import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage'
 import { StaffPage } from '@/features/staff/pages/StaffPage'
 import { DoctorsPage } from '@/features/doctors/pages/DoctorsPage'
-import { PermissionsPage } from '@/features/permissions/pages/PermissionsPage'
 import { ServicesPage } from '@/features/services/pages/ServicesPage'
+import { RolesPage } from '@/features/roles/pages/RolesPage'
+import { CreateRolePage } from '@/features/roles/pages/CreateRolePage'
+import { EditRolePage } from '@/features/roles/pages/EditRolePage'
 
 /**
  * Master Dashboard Application Route Tree:
@@ -102,8 +104,20 @@ export const router = createBrowserRouter([
         element: <DoctorsPage />,
       },
       {
+        path: '/roles',
+        element: <RolesPage />,
+      },
+      {
+        path: '/roles/create',
+        element: <CreateRolePage />,
+      },
+      {
+        path: '/roles/:id/edit',
+        element: <EditRolePage />,
+      },
+      {
         path: '/permissions',
-        element: <PermissionsPage />,
+        element: <Navigate to="/roles" replace />,
       },
       {
         path: '/services',
