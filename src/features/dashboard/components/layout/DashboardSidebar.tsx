@@ -119,7 +119,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           isCollapsed ? 'flex-col gap-3 pb-3' : 'justify-between px-2 pb-4'
         )}
       >
-        <Link to="/dashboard" className="focus-visible:outline-none" title="Well-done Health">
+        <Link to="/dashboard" className="focus-visible:outline-none" title="Welldone Health">
           <BrandLogo collapsed={isCollapsed} />
         </Link>
         {isCollapsed && (
