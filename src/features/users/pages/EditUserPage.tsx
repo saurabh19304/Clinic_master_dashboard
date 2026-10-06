@@ -11,6 +11,7 @@ import {
   FIGMA_PERMISSION_MODULES,
 } from '@/features/permissions/data/mockPermissionCatalog'
 import { useRoles } from '@/features/roles/hooks/useRoles'
+import { useGroups } from '@/features/groups/hooks/useGroups'
 import { useUser, useUpdateUser } from '../hooks/useUsers'
 import { AVAILABLE_DEPARTMENTS, AVAILABLE_USER_GROUPS } from '../services/mockUsersStore'
 import type { DashboardUser, CreateUserFormState } from '../types/users.types'
@@ -30,6 +31,7 @@ interface UserEditFormProps {
 const UserEditForm: React.FC<UserEditFormProps> = ({ user, roles }) => {
   const navigate = useNavigate()
   const updateUserMutation = useUpdateUser()
+  const { data: groups = [] } = useGroups()
 
   const [currentStep, setCurrentStep] = useState<number>(1)
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -50,6 +52,18 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, roles }) => {
     groupNames: user.groupNames || [],
     permissions: user.permissions || [],
   }))
+
+  const groupOptions = useMemo(() => {
+    if (groups && groups.length > 0) {
+      return groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        description: g.description,
+        memberCount: g.membersCount,
+      }))
+    }
+    return AVAILABLE_USER_GROUPS
+  }, [groups])
 
   const moduleRows = useMemo(
     () => buildModulePermissionRows(DEFAULT_PERMISSION_CATALOG_DEFINITIONS, FIGMA_PERMISSION_MODULES),
@@ -76,7 +90,7 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, roles }) => {
         : [...prev.groupIds, groupId]
 
       const newGroupNames = newGroupIds
-        .map((i) => AVAILABLE_USER_GROUPS.find((g) => String(g.id) === String(i))?.name)
+        .map((i) => groupOptions.find((g) => String(g.id) === String(i))?.name)
         .filter((n): n is string => Boolean(n))
 
       return {
@@ -362,7 +376,7 @@ const UserEditForm: React.FC<UserEditFormProps> = ({ user, roles }) => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {AVAILABLE_USER_GROUPS.map((g) => {
+              {groupOptions.map((g) => {
                 const isSelected = formData.groupIds.includes(g.id)
                 return (
                   <div

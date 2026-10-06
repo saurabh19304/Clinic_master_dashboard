@@ -16,6 +16,8 @@ import { UsersPage } from '@/features/users/pages/UsersPage'
 import { CreateUserPage } from '@/features/users/pages/CreateUserPage'
 import { EditUserPage } from '@/features/users/pages/EditUserPage'
 import { GroupsPage } from '@/features/groups/pages/GroupsPage'
+import { CreateGroupPage } from '@/features/groups/pages/CreateGroupPage'
+import { EditGroupPage } from '@/features/groups/pages/EditGroupPage'
 import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage'
 import { StaffPage } from '@/features/staff/pages/StaffPage'
 import { DoctorsPage } from '@/features/doctors/pages/DoctorsPage'
@@ -100,6 +102,14 @@ export const router = createBrowserRouter([
       {
         path: '/groups',
         element: <GroupsPage />,
+      },
+      {
+        path: '/groups/create',
+        element: <CreateGroupPage />,
+      },
+      {
+        path: '/groups/:id/edit',
+        element: <EditGroupPage />,
       },
       {
         path: '/departments',

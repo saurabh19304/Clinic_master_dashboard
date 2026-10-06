@@ -10,6 +10,7 @@ import {
   FIGMA_PERMISSION_MODULES,
 } from '@/features/permissions/data/mockPermissionCatalog'
 import { useRoles } from '@/features/roles/hooks/useRoles'
+import { useGroups } from '@/features/groups/hooks/useGroups'
 import { useCreateUser } from '../hooks/useUsers'
 import { AVAILABLE_DEPARTMENTS, AVAILABLE_USER_GROUPS } from '../services/mockUsersStore'
 import type { CreateUserFormState } from '../types/users.types'
@@ -32,6 +33,7 @@ export const CreateUserPage: React.FC = () => {
   const navigate = useNavigate()
   const createUserMutation = useCreateUser()
   const { data: roles = [], isLoading: isRolesLoading } = useRoles()
+  const { data: groups = [] } = useGroups()
 
   const [currentStep, setCurrentStep] = useState<number>(1)
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -53,6 +55,19 @@ export const CreateUserPage: React.FC = () => {
     groupNames: [],
     permissions: [],
   })
+
+  // Dynamic group options with fallback to seed catalog
+  const groupOptions = useMemo(() => {
+    if (groups && groups.length > 0) {
+      return groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        description: g.description,
+        memberCount: g.membersCount,
+      }))
+    }
+    return AVAILABLE_USER_GROUPS
+  }, [groups])
 
   // Build matrix rows from canonical catalog
   const moduleRows = useMemo(
@@ -82,7 +97,7 @@ export const CreateUserPage: React.FC = () => {
         : [...prev.groupIds, groupId]
 
       const newGroupNames = newGroupIds
-        .map((id) => AVAILABLE_USER_GROUPS.find((g) => String(g.id) === String(id))?.name)
+        .map((id) => groupOptions.find((g) => String(g.id) === String(id))?.name)
         .filter((n): n is string => Boolean(n))
 
       return {
@@ -427,7 +442,7 @@ export const CreateUserPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {AVAILABLE_USER_GROUPS.map((g) => {
+              {groupOptions.map((g) => {
                 const isSelected = formData.groupIds.includes(g.id)
                 return (
                   <div

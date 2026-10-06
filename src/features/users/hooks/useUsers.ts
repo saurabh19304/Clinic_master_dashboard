@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { usersService } from '../services/usersService'
 import type { CreateUserFormState, UsersFilterParams } from '../types/users.types'
+import { GROUPS_QUERY_KEY } from '@/features/groups/hooks/useGroups'
 
 export const USERS_QUERY_KEY = ['users'] as const
 
@@ -36,6 +37,7 @@ export function useCreateUser() {
     mutationFn: (input: CreateUserFormState) => usersService.createUser(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY })
     },
   })
 }
@@ -56,6 +58,7 @@ export function useUpdateUser() {
     }) => usersService.updateUser(id, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY })
     },
   })
 }
@@ -84,6 +87,7 @@ export function useDeleteUsers() {
     mutationFn: (ids: (string | number)[]) => usersService.deleteUsers(ids),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY })
     },
   })
 }

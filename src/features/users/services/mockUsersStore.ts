@@ -1,4 +1,5 @@
 import type { DashboardUser, CreateUserFormState, UsersFilterParams, UserGroupOption } from '../types/users.types'
+import { mockGroupsStore } from '@/features/groups/services/mockGroupsStore'
 
 const STORAGE_KEY = 'welldone_mock_users_store'
 
@@ -270,10 +271,23 @@ class MockUsersStore {
   }
 
   /**
+   * Derives user.groupIds and user.groupNames centrally from the authoritative
+   * mockGroupsStore (Group → userIds is the single source of truth).
+   */
+  private enrichUserWithGroups(user: DashboardUser): DashboardUser {
+    const memberships = mockGroupsStore.getGroupMembershipsForUser(user.id)
+    return {
+      ...user,
+      groupIds: memberships.map((g) => g.id),
+      groupNames: memberships.map((g) => g.name),
+    }
+  }
+
+  /**
    * Retrieves all users matching optional filter criteria.
    */
   getUsers(params?: UsersFilterParams): DashboardUser[] {
-    let result = [...this.users]
+    let result = this.users.map((u) => this.enrichUserWithGroups(u))
 
     if (params?.search) {
       const q = params.search.toLowerCase().trim()
@@ -309,7 +323,8 @@ class MockUsersStore {
    * Retrieves a single user by ID.
    */
   getUserById(id: string | number): DashboardUser | undefined {
-    return this.users.find((u) => String(u.id) === String(id))
+    const user = this.users.find((u) => String(u.id) === String(id))
+    return user ? this.enrichUserWithGroups(user) : undefined
   }
 
   /**
@@ -319,9 +334,12 @@ class MockUsersStore {
     const newId = `user-${Date.now()}`
     const fullName = `${input.firstName.trim()} ${input.lastName.trim()}`.trim() || input.username
 
-    const resolvedGroupNames = (input.groupIds || [])
-      .map((gid) => AVAILABLE_USER_GROUPS.find((g) => String(g.id) === String(gid))?.name)
-      .filter((name): name is string => Boolean(name))
+    // Synchronize membership directly into authoritative Group.userIds
+    if (input.groupIds && input.groupIds.length > 0) {
+      mockGroupsStore.syncUserMembership(newId, input.groupIds)
+    }
+
+    const memberships = mockGroupsStore.getGroupMembershipsForUser(newId)
 
     const newUser: DashboardUser = {
       id: newId,
@@ -337,8 +355,8 @@ class MockUsersStore {
       status: 'active',
       assignedRoleId: input.assignedRoleId,
       assignedRoleName: input.assignedRoleName || 'Custom Role',
-      groupIds: input.groupIds,
-      groupNames: resolvedGroupNames,
+      groupIds: memberships.map((g) => g.id),
+      groupNames: memberships.map((g) => g.name),
       permissions: input.permissions,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -361,13 +379,13 @@ class MockUsersStore {
       throw new Error(`User with ID "${id}" was not found.`)
     }
 
-    const existing = this.users[index]
+    // Synchronize membership directly into authoritative Group.userIds if provided
+    if (input.groupIds !== undefined) {
+      mockGroupsStore.syncUserMembership(id, input.groupIds)
+    }
 
-    const resolvedGroupNames = input.groupIds
-      ? input.groupIds
-          .map((gid) => AVAILABLE_USER_GROUPS.find((g) => String(g.id) === String(gid))?.name)
-          .filter((name): name is string => Boolean(name))
-      : existing.groupNames
+    const memberships = mockGroupsStore.getGroupMembershipsForUser(id)
+    const existing = this.users[index]
 
     const fullName =
       input.firstName || input.lastName
@@ -378,7 +396,8 @@ class MockUsersStore {
       ...existing,
       ...input,
       name: fullName || existing.name,
-      groupNames: resolvedGroupNames,
+      groupIds: memberships.map((g) => g.id),
+      groupNames: memberships.map((g) => g.name),
       updatedAt: new Date().toISOString(),
     }
 
@@ -404,6 +423,7 @@ class MockUsersStore {
    */
   deleteUsers(ids: (string | number)[]): void {
     const idSet = new Set(ids.map(String))
+    mockGroupsStore.removeUsersFromAllGroups(ids)
     this.users = this.users.filter((u) => !idSet.has(String(u.id)))
     this.saveToStorage()
   }
