@@ -98,11 +98,6 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
       return
     }
 
-    if (otp !== '123456') {
-      setError('Invalid OTP. Please enter 123456.')
-      return
-    }
-
     setStep('password')
   }
 

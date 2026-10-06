@@ -29,6 +29,75 @@ const FACILITY_MAP: Record<number, DashboardBranch> = {
     location: 'Sector 4, West Wing Commercial Center',
     status: 'Operational',
   },
+  103: {
+    id: 103,
+    name: 'East Wing Multi-Specialty Clinic',
+    code: 'EWC-03',
+    type: 'Multi-Specialty Clinic',
+    location: 'Plot 42, Sunrise Boulevard, Sector 18',
+    status: 'Operational',
+  },
+}
+
+export interface MockPendingInvite {
+  id: string | number
+  branchName: string
+  establishmentName: string
+  address: string
+  roleName: string
+  status: 'pending' | 'accepted' | 'rejected'
+}
+
+const DEFAULT_PENDING_INVITES: Record<string, MockPendingInvite[]> = {
+  '9999900004': [
+    {
+      id: 'inv-401',
+      branchName: 'East Wing Multi-Specialty Clinic',
+      establishmentName: 'Welldone Healthcare Network',
+      address: 'Plot 42, Sunrise Boulevard, Sector 18',
+      roleName: 'Consultant',
+      status: 'pending',
+    },
+  ],
+}
+
+const getAcceptedInviteIds = (): string[] => {
+  try {
+    const raw = sessionStorage.getItem('welldone_mock_accepted_invites')
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+const getRejectedInviteIds = (): string[] => {
+  try {
+    const raw = sessionStorage.getItem('welldone_mock_rejected_invites')
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+export const getMockPendingInvites = (contact: string): MockPendingInvite[] => {
+  const invites = DEFAULT_PENDING_INVITES[contact] || []
+  const accepted = getAcceptedInviteIds()
+  const rejected = getRejectedInviteIds()
+  return invites.filter((inv) => !accepted.includes(String(inv.id)) && !rejected.includes(String(inv.id)))
+}
+
+export const acceptMockPendingInvite = (_contact: string, inviteId: string | number): void => {
+  const accepted = getAcceptedInviteIds()
+  if (!accepted.includes(String(inviteId))) {
+    sessionStorage.setItem('welldone_mock_accepted_invites', JSON.stringify([...accepted, String(inviteId)]))
+  }
+}
+
+export const rejectMockPendingInvite = (_contact: string, inviteId: string | number): void => {
+  const rejected = getRejectedInviteIds()
+  if (!rejected.includes(String(inviteId))) {
+    sessionStorage.setItem('welldone_mock_rejected_invites', JSON.stringify([...rejected, String(inviteId)]))
+  }
 }
 
 /**
@@ -57,7 +126,13 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
   const activeUser =
     DEV_USERS.find((u) => accessToken.includes(u.contact)) || DEV_USERS[0]
 
-  const availableBranches: DashboardBranch[] = activeUser.facilities.map(
+  const userFacilities = [...activeUser.facilities]
+  const acceptedInvites = getAcceptedInviteIds()
+  if (activeUser.contact === '9999900004' && acceptedInvites.includes('inv-401')) {
+    userFacilities.push({ id: 103, name: 'East Wing Multi-Specialty Clinic' })
+  }
+
+  const availableBranches: DashboardBranch[] = userFacilities.map(
     (fac) =>
       FACILITY_MAP[fac.id] || {
         id: fac.id,
@@ -119,6 +194,24 @@ export const getMockDashboardContext = async (): Promise<DashboardContext> => {
       key: 'receptionist',
       name: 'Receptionist',
       permissions: ['reception.view', 'appointments.create', 'billing.view'],
+    }
+    doctorInfo = null
+  } else if (activeUser.contact === '9999900004') {
+    // User 4: either Unassigned or Consultant after invite accepted
+    if (acceptedInvites.includes('inv-401')) {
+      roleInfo = {
+        id: 5,
+        key: 'consultant',
+        name: 'Consultant',
+        permissions: ['opd.view', 'patients.view'],
+      }
+    } else {
+      roleInfo = {
+        id: 0,
+        key: 'unassigned',
+        name: 'Unassigned Practitioner',
+        permissions: [],
+      }
     }
     doctorInfo = null
   }

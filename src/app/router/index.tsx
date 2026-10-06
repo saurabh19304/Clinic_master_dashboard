@@ -5,6 +5,7 @@ import { ProtectedAppShell } from '../layout/ProtectedAppShell'
 
 // Public Pages
 import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { AcceptInvitePage } from '@/features/auth/pages/AcceptInvitePage'
 
 // Facility Selection Page
 import { FacilitySelectionPage } from '@/features/dashboard/pages/FacilitySelectionPage'
@@ -42,6 +43,10 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/accept-invite',
+    element: <AcceptInvitePage />,
   },
 
   // Dedicated Facility Selection Flow

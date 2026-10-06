@@ -56,4 +56,13 @@ export const DEV_USERS: MockUser[] = [
     ],
     groups: ['Reception Group'],
   },
+  {
+    id: 'usr-dev-004',
+    name: 'Suman Verma',
+    contact: '9999900004',
+    password: 'Dev@123',
+    roleContext: 'Unassigned Practitioner',
+    facilities: [],
+    groups: [],
+  },
 ]

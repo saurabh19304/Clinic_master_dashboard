@@ -4,7 +4,7 @@ import { useDashboardContext } from '../../hooks/useDashboardContext'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import type { DashboardBranch } from '../../types/context.types'
 import { isFacilitySessionConfirmed } from '../../utils/facilitySession'
-import { AlertCircle, Building2, RefreshCw, LogOut } from 'lucide-react'
+import { AlertCircle, RefreshCw, LogOut } from 'lucide-react'
 
 interface FacilityContextGuardProps {
   children?: React.ReactNode
@@ -88,35 +88,9 @@ export const FacilityContextGuard: React.FC<FacilityContextGuardProps> = ({ chil
   const availableBranches: DashboardBranch[] =
     context.availableBranches ?? context.available_branches ?? []
 
-  // 3. Zero Facilities Assigned
+  // 3. Zero Facilities Assigned -> Direct user to facility selection where pending requests & zero-facility guidance are presented
   if (availableBranches.length === 0) {
-    return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-[#EDF2F7] px-4 antialiased">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200/90 bg-white p-8 shadow-sm text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 ring-8 ring-amber-50/50">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h2 className="text-lg font-bold text-slate-900">
-            No Assigned Facilities
-          </h2>
-          <p className="mt-2 text-xs text-slate-500 leading-relaxed">
-            Your account is authenticated, but no active clinic or hospital facility
-            has been assigned to your profile. Please contact your organization administrator.
-          </p>
-
-          <div className="mt-6">
-            <button
-              type="button"
-              onClick={logout}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    )
+    return <Navigate to="/select-facility" replace />
   }
 
   // 4. Single Facility -> Automatically Proceed without selector
