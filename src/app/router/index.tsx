@@ -13,6 +13,8 @@ import { FacilitySelectionPage } from '@/features/dashboard/pages/FacilitySelect
 // Protected Pages
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { UsersPage } from '@/features/users/pages/UsersPage'
+import { CreateUserPage } from '@/features/users/pages/CreateUserPage'
+import { EditUserPage } from '@/features/users/pages/EditUserPage'
 import { GroupsPage } from '@/features/groups/pages/GroupsPage'
 import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage'
 import { StaffPage } from '@/features/staff/pages/StaffPage'
@@ -86,6 +88,14 @@ export const router = createBrowserRouter([
       {
         path: '/users',
         element: <UsersPage />,
+      },
+      {
+        path: '/users/create',
+        element: <CreateUserPage />,
+      },
+      {
+        path: '/users/:id/edit',
+        element: <EditUserPage />,
       },
       {
         path: '/groups',
