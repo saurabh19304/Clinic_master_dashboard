@@ -30,3 +30,12 @@ export interface DashboardPermissions {
   permissions: string[]
   mapping_version: string | number
 }
+
+export type {
+  PermissionDefinition,
+  MatrixAction,
+  MatrixActionDefinition,
+  ModulePermissionRow,
+  ModuleMetadata,
+  PermissionCatalog,
+} from '@/features/permissions/types/permissionCatalog.types'
