@@ -5,9 +5,6 @@ import {
   HeartHandshake,
   Users,
   UsersRound,
-  Building2,
-  UserCheck,
-  Stethoscope,
   ShieldCheck,
   ChevronsUpDown,
 } from 'lucide-react'
@@ -69,15 +66,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
   // Control Center administration items
   // RBAC_BACKEND_CONTRACT_PENDING: Backend authorization keys for administrative pages
-  // (users, groups, departments, staff, doctors, permissions) are not yet confirmed by the backend.
+  // (users, groups, roles) are not yet confirmed by the backend.
   // We do NOT invent fake permission strings (e.g. 'users.view').
   // These entries are preserved until backend contract definition is finalized.
   const adminNavItems: NavItem[] = [
     { label: 'Users', path: '/users', icon: Users },
     { label: 'User Groups', path: '/groups', icon: UsersRound },
-    { label: 'Departments', path: '/departments', icon: Building2 },
-    { label: 'Staff', path: '/staff', icon: UserCheck },
-    { label: 'Doctors', path: '/doctors', icon: Stethoscope },
     { label: 'Roles', path: '/roles', icon: ShieldCheck },
   ]
 

@@ -6,7 +6,7 @@ export type KnownDashboardModuleKey =
   | 'billing'
 
 export interface DashboardModuleItem {
-  key: KnownDashboardModuleKey
+  key: KnownDashboardModuleKey | (string & {})
   label: string
   path: string
   permission: string

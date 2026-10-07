@@ -18,9 +18,6 @@ import { EditUserPage } from '@/features/users/pages/EditUserPage'
 import { GroupsPage } from '@/features/groups/pages/GroupsPage'
 import { CreateGroupPage } from '@/features/groups/pages/CreateGroupPage'
 import { EditGroupPage } from '@/features/groups/pages/EditGroupPage'
-import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage'
-import { StaffPage } from '@/features/staff/pages/StaffPage'
-import { DoctorsPage } from '@/features/doctors/pages/DoctorsPage'
 import { ServicesPage } from '@/features/services/pages/ServicesPage'
 import { RolesPage } from '@/features/roles/pages/RolesPage'
 import { CreateRolePage } from '@/features/roles/pages/CreateRolePage'
@@ -37,10 +34,7 @@ import { EditRolePage } from '@/features/roles/pages/EditRolePage'
  * - /dashboard    -> Master Dashboard operational console & customizable widget canvas
  * - /users        -> User Directory & Account Management
  * - /groups       -> User Group Management (Doctor Group, Nurse Group, Reception Group)
- * - /departments  -> Department Configuration & Staff Allocation
- * - /staff        -> Staff Directory & Shift Assignments
- * - /doctors      -> Doctor Roster, Specialties & Consultation Rights
- * - /permissions  -> Role-to-Permission Policies & Access Matrix
+ * - /roles        -> Role Catalog & Permission Matrix
  * - /services     -> Service Catalog (OPD, IPD, Billing, Common Services)
  * - *             -> Catch-all fallback, redirects to /dashboard
  */
@@ -84,7 +78,7 @@ export const router = createBrowserRouter([
         element: <DashboardPage />,
       },
       // RBAC_BACKEND_CONTRACT_PENDING: Backend authorization keys for administrative pages
-      // (/users, /groups, /departments, /staff, /doctors, /permissions) are not yet confirmed by the backend.
+      // (/users, /groups, /roles) are not yet confirmed by the backend.
       // In accordance with Phase 3 specifications, we do not invent fake permission strings (e.g. 'users.view').
       // These routes remain guarded by ProtectedRoute and FacilityContextGuard.
       {
@@ -110,18 +104,6 @@ export const router = createBrowserRouter([
       {
         path: '/groups/:id/edit',
         element: <EditGroupPage />,
-      },
-      {
-        path: '/departments',
-        element: <DepartmentsPage />,
-      },
-      {
-        path: '/staff',
-        element: <StaffPage />,
-      },
-      {
-        path: '/doctors',
-        element: <DoctorsPage />,
       },
       {
         path: '/roles',
