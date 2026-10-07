@@ -13,6 +13,8 @@ export const useAuth = () => {
   const loginWithOtp = useAuthStore((s) => s.loginWithOtp)
   const requestLoginOtp = useAuthStore((s) => s.requestLoginOtp)
   const requestPasswordResetOtp = useAuthStore((s) => s.requestPasswordResetOtp)
+  const verifyPasswordResetOtp = useAuthStore((s) => s.verifyPasswordResetOtp)
+  const confirmPasswordReset = useAuthStore((s) => s.confirmPasswordReset)
   const resetPassword = useAuthStore((s) => s.resetPassword)
   const logout = useAuthStore((s) => s.logout)
   const restoreSession = useAuthStore((s) => s.restoreSession)
@@ -24,12 +26,15 @@ export const useAuth = () => {
     isLoading: status === 'loading',
     isLoggingIn,
     tokens,
-    accessToken: tokens?.access ?? null,
+    accessToken: tokens?.access_token || tokens?.access || null,
+    refreshToken: tokens?.refresh_token || tokens?.refresh || null,
     error,
     login,
     loginWithOtp,
     requestLoginOtp,
     requestPasswordResetOtp,
+    verifyPasswordResetOtp,
+    confirmPasswordReset,
     resetPassword,
     logout,
     restoreSession,

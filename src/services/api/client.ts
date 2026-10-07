@@ -122,7 +122,8 @@ apiClient.interceptors.response.use(
       // Avoid loops if the failing request is itself an authentication/refresh endpoint
       if (
         originalRequest.url?.includes('/token/') ||
-        originalRequest.url?.includes('/refresh/')
+        originalRequest.url?.includes('/refresh/') ||
+        originalRequest.url?.includes('/auth/')
       ) {
         return Promise.reject(error)
       }

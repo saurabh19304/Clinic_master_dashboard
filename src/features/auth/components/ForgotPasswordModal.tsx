@@ -30,11 +30,12 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
   onSuccess,
   initialContact = '',
 }) => {
-  const { requestPasswordResetOtp, resetPassword } = useAuth()
+  const { requestPasswordResetOtp, verifyPasswordResetOtp, confirmPasswordReset } = useAuth()
 
   const [step, setStep] = useState<ResetStep>('contact')
   const [contact, setContact] = useState(() => initialContact.replace(/\D/g, '').slice(0, 10))
   const [otp, setOtp] = useState('')
+  const [resetToken, setResetToken] = useState<string | null>(null)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -89,7 +90,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
     }
   }
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
 
@@ -98,7 +99,20 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
       return
     }
 
-    setStep('password')
+    setIsLoading(true)
+    try {
+      const response = await verifyPasswordResetOtp({
+        contact: contact.trim(),
+        otp: otp.trim(),
+      })
+      // Kept in memory only as specified by docs/AUTH_FRONTEND_INTEGRATION.md (Section 3.7)
+      setResetToken(response.reset_token)
+      setStep('password')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid or expired OTP.')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleResendOtp = async () => {
@@ -120,6 +134,12 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
     e.preventDefault()
     setError(null)
 
+    if (!resetToken) {
+      setError('Password reset token expired or missing. Please restart password reset.')
+      setStep('contact')
+      return
+    }
+
     if (!complexity.valid) {
       setError(complexity.error || 'Password does not meet complexity requirements.')
       return
@@ -132,10 +152,9 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
 
     setIsLoading(true)
     try {
-      await resetPassword({
-        contact: contact.trim(),
-        otp,
-        newPassword,
+      await confirmPasswordReset({
+        reset_token: resetToken,
+        new_password: newPassword,
       })
       setStep('success')
     } catch (err) {
